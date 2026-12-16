@@ -8,13 +8,16 @@
 #SBATCH --time=02:00:00
 #SBATCH --output=logs/bench-%j.out
 #
-# Task T3.7: score trained checkpoints on the Chainsaw CATH1363 benchmark.
+# Score trained checkpoints on the Chainsaw CATH1363 benchmark (task T3.7).
 #
-#   PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/run_benchmark.slurm
+#   CONFIG=configs/finetune_cath_alphafold.json \
+#   CHECKPOINTS="data/processed/dataset_v3/checkpoints_t46/<run-id>-best-clf-tuned.pt" \
+#   PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/run_benchmark.slurm
 #
-# Scores every T3.2 checkpoint it finds unless CHECKPOINTS names them.
-# Needs the benchmark embedding cache:
-#   PYTHON=... sbatch scripts/embed_split.slurm benchmark_chainsaw
+# Without CHECKPOINTS it scores the best full run per architecture in the
+# config's registry. Needs the benchmark embedding cache (and, for a model that
+# reads AlphaFold structure, the benchmark structure store):
+#   CONFIG=... sbatch scripts/embed_split.slurm benchmark_chainsaw
 set -euo pipefail
 PYTHON="${PYTHON:-python3}"
 cd "${SLURM_SUBMIT_DIR:-$(pwd)}"

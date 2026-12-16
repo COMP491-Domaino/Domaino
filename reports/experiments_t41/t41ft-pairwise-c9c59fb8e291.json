@@ -1,0 +1,428 @@
+{
+  "architecture": "pairwise",
+  "code": {
+    "branch": "unknown",
+    "dirty": "unknown",
+    "revision": "unknown"
+  },
+  "config": {
+    "config": {
+      "accumulate_steps": 1,
+      "architecture": "pairwise",
+      "assignment_weight": 1.0,
+      "attention_layers": 8,
+      "boundary_weight": 0.5,
+      "boundary_width": 2,
+      "classifier_weight": 1.0,
+      "discontinuous_weight": 3.0,
+      "dropout": 0.1,
+      "early_stopping_patience": 8,
+      "encoder_learning_rate": 1e-05,
+      "encoder_max_tokens": 8192,
+      "encoder_name": "esm2_t33_650M_UR50D",
+      "epoch_cap": null,
+      "epoch_size": 160000,
+      "epochs": 15,
+      "finetune_encoder": false,
+      "finetune_layers": 0,
+      "grad_clip": 1.0,
+      "gradient_checkpointing": true,
+      "hidden_dim": 256,
+      "init_checkpoint": "data/processed/ted_pretrain_v3/checkpoints_t41/t41pre-pairwise-c42716bdea56-best.pt",
+      "label_min_h_support": 10,
+      "learning_rate": 0.0003,
+      "loss_weighting": "balanced",
+      "lr_schedule": "cosine",
+      "max_run_hours": 60.0,
+      "max_tokens": 24000,
+      "mixed_precision": true,
+      "multidomain_weight": 2.0,
+      "pair_sampling": "structured",
+      "pairs_per_chain": 4000,
+      "pairs_per_residue": 16,
+      "pairwise_weight": 1.0,
+      "residue_class_weighting": "sqrt_inverse",
+      "seed": 20260406,
+      "source_aware": false,
+      "torch_home": null,
+      "train_classifier": true,
+      "train_limit": null,
+      "unique_sequences": true,
+      "val_limit": null,
+      "weight_decay": 0.0001
+    },
+    "dataset_version": "dataset_v3",
+    "encoder": "esm2_t33_650M_UR50D"
+  },
+  "dataset_version": "dataset_v3",
+  "environment": {
+    "cuda": "12.4",
+    "gpu": "NVIDIA A100-SXM4-40GB",
+    "gpus": "1",
+    "host": "rk02.kuvalar.ku.edu.tr",
+    "python": "3.11.18",
+    "slurm_job": "2130180",
+    "torch": "2.6.0+cu124"
+  },
+  "epochs_run": 13,
+  "finished_at": "2026-12-01T10:24:50Z",
+  "gpu_hours": 4.0286,
+  "history": [
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 18.69,
+      "epoch": 0,
+      "learning_rate": 0.0003,
+      "train_loss": 9.57715,
+      "val_h_accuracy": 0.2654,
+      "val_h_coverage": 0.2995,
+      "val_h_macro_f1": 0.1004,
+      "val_mean_iou": 0.8715,
+      "val_mean_iou_alt_decoder": 0.8773,
+      "val_multidomain_iou": 0.7202
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 37.37,
+      "epoch": 1,
+      "learning_rate": 0.0002963645472663644,
+      "train_loss": 2.42609,
+      "val_h_accuracy": 0.3633,
+      "val_h_coverage": 0.4291,
+      "val_h_macro_f1": 0.1369,
+      "val_mean_iou": 0.8736,
+      "val_mean_iou_alt_decoder": 0.8755,
+      "val_multidomain_iou": 0.7371
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 55.89,
+      "epoch": 2,
+      "learning_rate": 0.00028564048584585073,
+      "train_loss": 1.15124,
+      "val_h_accuracy": 0.3981,
+      "val_h_coverage": 0.4707,
+      "val_h_macro_f1": 0.1499,
+      "val_mean_iou": 0.8651,
+      "val_mean_iou_alt_decoder": 0.8687,
+      "val_multidomain_iou": 0.7052
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 74.57,
+      "epoch": 3,
+      "learning_rate": 0.0002683655649578643,
+      "train_loss": 0.745,
+      "val_h_accuracy": 0.4085,
+      "val_h_coverage": 0.4922,
+      "val_h_macro_f1": 0.1549,
+      "val_mean_iou": 0.8725,
+      "val_mean_iou_alt_decoder": 0.8734,
+      "val_multidomain_iou": 0.7399
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 93.29,
+      "epoch": 4,
+      "learning_rate": 0.00024540602126951636,
+      "train_loss": 0.56258,
+      "val_h_accuracy": 0.4299,
+      "val_h_coverage": 0.5205,
+      "val_h_macro_f1": 0.1585,
+      "val_mean_iou": 0.8762,
+      "val_mean_iou_alt_decoder": 0.8766,
+      "val_multidomain_iou": 0.7409
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 111.86,
+      "epoch": 5,
+      "learning_rate": 0.0002179131421720459,
+      "train_loss": 0.46127,
+      "val_h_accuracy": 0.4446,
+      "val_h_coverage": 0.5467,
+      "val_h_macro_f1": 0.1638,
+      "val_mean_iou": 0.8729,
+      "val_mean_iou_alt_decoder": 0.8749,
+      "val_multidomain_iou": 0.7234
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 130.09,
+      "epoch": 6,
+      "learning_rate": 0.00018726553542366555,
+      "train_loss": 0.39251,
+      "val_h_accuracy": 0.4379,
+      "val_h_coverage": 0.5315,
+      "val_h_macro_f1": 0.1624,
+      "val_mean_iou": 0.8707,
+      "val_mean_iou_alt_decoder": 0.8709,
+      "val_multidomain_iou": 0.7291
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 148.4,
+      "epoch": 7,
+      "learning_rate": 0.000155,
+      "train_loss": 0.34273,
+      "val_h_accuracy": 0.4503,
+      "val_h_coverage": 0.5561,
+      "val_h_macro_f1": 0.1656,
+      "val_mean_iou": 0.8724,
+      "val_mean_iou_alt_decoder": 0.8722,
+      "val_multidomain_iou": 0.7273
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 166.74,
+      "epoch": 8,
+      "learning_rate": 0.0001227344645763344,
+      "train_loss": 0.29989,
+      "val_h_accuracy": 0.4617,
+      "val_h_coverage": 0.5636,
+      "val_h_macro_f1": 0.1674,
+      "val_mean_iou": 0.8718,
+      "val_mean_iou_alt_decoder": 0.8725,
+      "val_multidomain_iou": 0.7304
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 185.04,
+      "epoch": 9,
+      "learning_rate": 9.208685782795407e-05,
+      "train_loss": 0.27538,
+      "val_h_accuracy": 0.4664,
+      "val_h_coverage": 0.5797,
+      "val_h_macro_f1": 0.1711,
+      "val_mean_iou": 0.8708,
+      "val_mean_iou_alt_decoder": 0.8713,
+      "val_multidomain_iou": 0.7241
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 203.65,
+      "epoch": 10,
+      "learning_rate": 6.459397873048363e-05,
+      "train_loss": 0.25338,
+      "val_h_accuracy": 0.466,
+      "val_h_coverage": 0.5823,
+      "val_h_macro_f1": 0.1696,
+      "val_mean_iou": 0.8758,
+      "val_mean_iou_alt_decoder": 0.8764,
+      "val_multidomain_iou": 0.7407
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 222.65,
+      "epoch": 11,
+      "learning_rate": 4.1634435042135686e-05,
+      "train_loss": 0.23783,
+      "val_h_accuracy": 0.4736,
+      "val_h_coverage": 0.5913,
+      "val_h_macro_f1": 0.1724,
+      "val_mean_iou": 0.8744,
+      "val_mean_iou_alt_decoder": 0.8741,
+      "val_multidomain_iou": 0.7366
+    },
+    {
+      "alt_decoder": "likelihood",
+      "elapsed_minutes": 241.72,
+      "epoch": 12,
+      "learning_rate": 2.4359514154149237e-05,
+      "train_loss": 0.22521,
+      "val_h_accuracy": 0.4736,
+      "val_h_coverage": 0.5945,
+      "val_h_macro_f1": 0.1717,
+      "val_mean_iou": 0.8747,
+      "val_mean_iou_alt_decoder": 0.8742,
+      "val_multidomain_iou": 0.741
+    }
+  ],
+  "name": "t41-finetune-seed20260406",
+  "notes": [
+    "early stopped at epoch 12: no improvement in val_mean_iou for 8 epochs"
+  ],
+  "results": {
+    "alt_decoder": "likelihood",
+    "classification_true_segments": {
+      "domains": 7211,
+      "h_coverage": 0.5205,
+      "levels": {
+        "A": {
+          "accuracy": 0.7973,
+          "classes": 35,
+          "macro_f1": 0.6701,
+          "n": 7211,
+          "worst_class_f1": 0.0
+        },
+        "C": {
+          "accuracy": 0.8971,
+          "classes": 5,
+          "macro_f1": 0.6885,
+          "n": 7211,
+          "worst_class_f1": 0.3197
+        },
+        "H": {
+          "accuracy": 0.4299,
+          "classes": 1910,
+          "macro_f1": 0.1585,
+          "n": 7211,
+          "worst_class_f1": 0.0
+        },
+        "T": {
+          "accuracy": 0.6526,
+          "classes": 639,
+          "macro_f1": 0.3782,
+          "n": 7211,
+          "worst_class_f1": 0.0
+        }
+      }
+    },
+    "segmentation": {
+      "all": {
+        "chains": 5438,
+        "correctly_parsed": 5708,
+        "domain_count_exact": 0.8547,
+        "domain_count_mae": 0.173,
+        "domains_predicted": 7451,
+        "domains_true": 7450,
+        "mean_boundary_error": 7.986,
+        "mean_iou": 0.8762,
+        "pct_correct_at_080": 0.7662
+      },
+      "continuous": {
+        "chains": 4768,
+        "correctly_parsed": 4886,
+        "domain_count_exact": 0.8863,
+        "domain_count_mae": 0.1344,
+        "domains_predicted": 6029,
+        "domains_true": 5832,
+        "mean_boundary_error": 5.997,
+        "mean_iou": 0.9005,
+        "pct_correct_at_080": 0.8378
+      },
+      "discontinuous": {
+        "chains": 670,
+        "correctly_parsed": 822,
+        "domain_count_exact": 0.6299,
+        "domain_count_mae": 0.4478,
+        "domains_predicted": 1422,
+        "domains_true": 1618,
+        "mean_boundary_error": 22.136,
+        "mean_iou": 0.7032,
+        "pct_correct_at_080": 0.508
+      },
+      "long": {
+        "chains": 405,
+        "correctly_parsed": 479,
+        "domain_count_exact": 0.3827,
+        "domain_count_mae": 0.8642,
+        "domains_predicted": 1020,
+        "domains_true": 978,
+        "mean_boundary_error": 31.621,
+        "mean_iou": 0.7002,
+        "pct_correct_at_080": 0.4898
+      },
+      "multidomain": {
+        "chains": 1474,
+        "correctly_parsed": 2105,
+        "domain_count_exact": 0.6642,
+        "domain_count_mae": 0.386,
+        "domains_predicted": 3115,
+        "domains_true": 3486,
+        "mean_boundary_error": 16.631,
+        "mean_iou": 0.7409,
+        "pct_correct_at_080": 0.6038
+      },
+      "single_domain": {
+        "chains": 3964,
+        "correctly_parsed": 3603,
+        "domain_count_exact": 0.9256,
+        "domain_count_mae": 0.0938,
+        "domains_predicted": 4336,
+        "domains_true": 3964,
+        "mean_boundary_error": 4.771,
+        "mean_iou": 0.9265,
+        "pct_correct_at_080": 0.9089
+      }
+    },
+    "segmentation_alt_decoder": {
+      "all": {
+        "chains": 5438,
+        "correctly_parsed": 5697,
+        "domain_count_exact": 0.8538,
+        "domain_count_mae": 0.1734,
+        "domains_predicted": 7461,
+        "domains_true": 7450,
+        "mean_boundary_error": 7.769,
+        "mean_iou": 0.8766,
+        "pct_correct_at_080": 0.7647
+      },
+      "continuous": {
+        "chains": 4768,
+        "correctly_parsed": 4885,
+        "domain_count_exact": 0.8876,
+        "domain_count_mae": 0.133,
+        "domains_predicted": 6050,
+        "domains_true": 5832,
+        "mean_boundary_error": 5.85,
+        "mean_iou": 0.9011,
+        "pct_correct_at_080": 0.8376
+      },
+      "discontinuous": {
+        "chains": 670,
+        "correctly_parsed": 812,
+        "domain_count_exact": 0.6134,
+        "domain_count_mae": 0.4612,
+        "domains_predicted": 1411,
+        "domains_true": 1618,
+        "mean_boundary_error": 21.421,
+        "mean_iou": 0.7025,
+        "pct_correct_at_080": 0.5019
+      },
+      "long": {
+        "chains": 405,
+        "correctly_parsed": 464,
+        "domain_count_exact": 0.3753,
+        "domain_count_mae": 0.8691,
+        "domains_predicted": 1022,
+        "domains_true": 978,
+        "mean_boundary_error": 29.911,
+        "mean_iou": 0.7028,
+        "pct_correct_at_080": 0.4744
+      },
+      "multidomain": {
+        "chains": 1474,
+        "correctly_parsed": 2094,
+        "domain_count_exact": 0.6662,
+        "domain_count_mae": 0.3813,
+        "domains_predicted": 3116,
+        "domains_true": 3486,
+        "mean_boundary_error": 15.864,
+        "mean_iou": 0.7426,
+        "pct_correct_at_080": 0.6007
+      },
+      "single_domain": {
+        "chains": 3964,
+        "correctly_parsed": 3603,
+        "domain_count_exact": 0.9236,
+        "domain_count_mae": 0.0961,
+        "domains_predicted": 4345,
+        "domains_true": 3964,
+        "mean_boundary_error": 4.758,
+        "mean_iou": 0.9265,
+        "pct_correct_at_080": 0.9089
+      }
+    }
+  },
+  "run_id": "t41ft-pairwise-c9c59fb8e291",
+  "runtime_seconds": 14503.0,
+  "seed": 20260406,
+  "selected": {
+    "checkpoint": "./data/processed/dataset_v3/checkpoints_t41/t41ft-pairwise-c9c59fb8e291-best.pt",
+    "epoch": 4,
+    "val_mean_iou": 0.8762
+  },
+  "started_at": "2026-12-01T06:23:00Z",
+  "status": "completed"
+}

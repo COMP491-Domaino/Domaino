@@ -1,0 +1,21 @@
+{
+ "source": "data/manifests/ted_pretrain_v2",
+ "against": "data/manifests/dataset_v3",
+ "rule": {
+  "min_identity": 0.3,
+  "min_aligned": 50
+ },
+ "pairs": 8328,
+ "splits": {
+  "train": {
+   "source": 995000,
+   "kept": 988145,
+   "dropped": 6855
+  },
+  "validation": {
+   "source": 5000,
+   "kept": 4969,
+   "dropped": 31
+  }
+ }
+}

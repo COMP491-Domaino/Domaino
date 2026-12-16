@@ -1,0 +1,247 @@
+{
+ "task": "T3.4 classifier retraining on a frozen segmentation checkpoint",
+ "checkpoint": "data/processed/dataset_v3/checkpoints_t41/t41ft-pairwise-fe3ed9d50304-best.pt",
+ "run_id": "t41ft-pairwise-fe3ed9d50304",
+ "selection_metric": "validation H accuracy (abstention counts as a miss)",
+ "before": {
+  "levels": {
+   "C": {
+    "n": 7211,
+    "classes": 5,
+    "accuracy": 0.9161,
+    "macro_f1": 0.6824,
+    "worst_class_f1": 0.2476
+   },
+   "A": {
+    "n": 7211,
+    "classes": 35,
+    "accuracy": 0.8129,
+    "macro_f1": 0.7073,
+    "worst_class_f1": 0.0
+   },
+   "T": {
+    "n": 7211,
+    "classes": 639,
+    "accuracy": 0.6699,
+    "macro_f1": 0.3952,
+    "worst_class_f1": 0.0
+   },
+   "H": {
+    "n": 7211,
+    "classes": 1910,
+    "accuracy": 0.444,
+    "macro_f1": 0.1651,
+    "worst_class_f1": 0.0
+   }
+  },
+  "h_coverage": 0.5368
+ },
+ "after": {
+  "levels": {
+   "C": {
+    "n": 7211,
+    "classes": 5,
+    "accuracy": 0.9139,
+    "macro_f1": 0.7168,
+    "worst_class_f1": 0.3204
+   },
+   "A": {
+    "n": 7211,
+    "classes": 35,
+    "accuracy": 0.8178,
+    "macro_f1": 0.7152,
+    "worst_class_f1": 0.0
+   },
+   "T": {
+    "n": 7211,
+    "classes": 639,
+    "accuracy": 0.6899,
+    "macro_f1": 0.4098,
+    "worst_class_f1": 0.0
+   },
+   "H": {
+    "n": 7211,
+    "classes": 1910,
+    "accuracy": 0.4776,
+    "macro_f1": 0.1774,
+    "worst_class_f1": 0.0
+   }
+  },
+  "h_coverage": 0.5802
+ },
+ "best_epoch": 8,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss": 1.0041,
+   "val_h_accuracy": 0.4153,
+   "val_h_coverage": 0.4812,
+   "val_C_accuracy": 0.9143,
+   "val_A_accuracy": 0.8083,
+   "val_T_accuracy": 0.6547
+  },
+  {
+   "epoch": 1,
+   "train_loss": 0.2566,
+   "val_h_accuracy": 0.4485,
+   "val_h_coverage": 0.5261,
+   "val_C_accuracy": 0.9197,
+   "val_A_accuracy": 0.8189,
+   "val_T_accuracy": 0.6802
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.1104,
+   "val_h_accuracy": 0.4599,
+   "val_h_coverage": 0.5401,
+   "val_C_accuracy": 0.9103,
+   "val_A_accuracy": 0.8082,
+   "val_T_accuracy": 0.6779
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.0798,
+   "val_h_accuracy": 0.4615,
+   "val_h_coverage": 0.5557,
+   "val_C_accuracy": 0.9126,
+   "val_A_accuracy": 0.8156,
+   "val_T_accuracy": 0.6851
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.053,
+   "val_h_accuracy": 0.4683,
+   "val_h_coverage": 0.5625,
+   "val_C_accuracy": 0.914,
+   "val_A_accuracy": 0.8104,
+   "val_T_accuracy": 0.6845
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.0407,
+   "val_h_accuracy": 0.4723,
+   "val_h_coverage": 0.5736,
+   "val_C_accuracy": 0.9157,
+   "val_A_accuracy": 0.8171,
+   "val_T_accuracy": 0.6851
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.0326,
+   "val_h_accuracy": 0.4741,
+   "val_h_coverage": 0.577,
+   "val_C_accuracy": 0.9165,
+   "val_A_accuracy": 0.8186,
+   "val_T_accuracy": 0.6885
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.0274,
+   "val_h_accuracy": 0.4707,
+   "val_h_coverage": 0.5734,
+   "val_C_accuracy": 0.9183,
+   "val_A_accuracy": 0.8222,
+   "val_T_accuracy": 0.6909
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.0218,
+   "val_h_accuracy": 0.4776,
+   "val_h_coverage": 0.5802,
+   "val_C_accuracy": 0.9139,
+   "val_A_accuracy": 0.8178,
+   "val_T_accuracy": 0.6899
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.021,
+   "val_h_accuracy": 0.4714,
+   "val_h_coverage": 0.5759,
+   "val_C_accuracy": 0.91,
+   "val_A_accuracy": 0.8189,
+   "val_T_accuracy": 0.6896
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.0204,
+   "val_h_accuracy": 0.4701,
+   "val_h_coverage": 0.5747,
+   "val_C_accuracy": 0.9153,
+   "val_A_accuracy": 0.8192,
+   "val_T_accuracy": 0.6928
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.0224,
+   "val_h_accuracy": 0.4561,
+   "val_h_coverage": 0.5665,
+   "val_C_accuracy": 0.9137,
+   "val_A_accuracy": 0.8115,
+   "val_T_accuracy": 0.6762
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.0283,
+   "val_h_accuracy": 0.4557,
+   "val_h_coverage": 0.5661,
+   "val_C_accuracy": 0.9173,
+   "val_A_accuracy": 0.8161,
+   "val_T_accuracy": 0.678
+  },
+  {
+   "epoch": 13,
+   "train_loss": 0.1054,
+   "val_h_accuracy": 0.431,
+   "val_h_coverage": 0.5302,
+   "val_C_accuracy": 0.9089,
+   "val_A_accuracy": 0.8104,
+   "val_T_accuracy": 0.6573
+  },
+  {
+   "epoch": 14,
+   "train_loss": 0.2256,
+   "val_h_accuracy": 0.4095,
+   "val_h_coverage": 0.4933,
+   "val_C_accuracy": 0.9092,
+   "val_A_accuracy": 0.7966,
+   "val_T_accuracy": 0.6404
+  },
+  {
+   "epoch": 15,
+   "train_loss": 0.2296,
+   "val_h_accuracy": 0.4268,
+   "val_h_coverage": 0.5202,
+   "val_C_accuracy": 0.9094,
+   "val_A_accuracy": 0.8034,
+   "val_T_accuracy": 0.6619
+  },
+  {
+   "epoch": 16,
+   "train_loss": 0.124,
+   "val_h_accuracy": 0.4458,
+   "val_h_coverage": 0.5415,
+   "val_C_accuracy": 0.9158,
+   "val_A_accuracy": 0.8117,
+   "val_T_accuracy": 0.6749
+  },
+  {
+   "epoch": 17,
+   "train_loss": 0.0428,
+   "val_h_accuracy": 0.4504,
+   "val_h_coverage": 0.54,
+   "val_C_accuracy": 0.9167,
+   "val_A_accuracy": 0.8157,
+   "val_T_accuracy": 0.6813
+  },
+  {
+   "epoch": 18,
+   "train_loss": 0.0315,
+   "val_h_accuracy": 0.4614,
+   "val_h_coverage": 0.564,
+   "val_C_accuracy": 0.9196,
+   "val_A_accuracy": 0.8179,
+   "val_T_accuracy": 0.686
+  }
+ ],
+ "output_checkpoint": "data/processed/dataset_v3/checkpoints_t41/t41ft-pairwise-fe3ed9d50304-best-clf.pt"
+}

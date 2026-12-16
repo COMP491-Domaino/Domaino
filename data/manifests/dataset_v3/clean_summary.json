@@ -1,0 +1,37 @@
+{
+ "source": "data/manifests/dataset_v2",
+ "records": "data/processed/dataset_v2/chains.cath.jsonl.gz",
+ "rule": {
+  "min_identity": 0.3,
+  "min_aligned": 50,
+  "evalue": 0.001,
+  "identical_sequences_always_related": true
+ },
+ "related_pairs": 711578,
+ "splits": {
+  "train": {
+   "source_chains": 262991,
+   "source_sequences": 57773,
+   "kept_sequences": 48412,
+   "kept_chains": 216564
+  },
+  "validation": {
+   "source_chains": 32874,
+   "source_sequences": 12532,
+   "kept_sequences": 5438,
+   "kept_chains": 5438
+  },
+  "test": {
+   "source_chains": 32874,
+   "source_sequences": 12618,
+   "kept_sequences": 4650,
+   "kept_chains": 4650
+  },
+  "benchmark_chainsaw": {
+   "source_chains": 2333,
+   "source_sequences": 2296,
+   "kept_sequences": 2296,
+   "kept_chains": 2333
+  }
+ }
+}

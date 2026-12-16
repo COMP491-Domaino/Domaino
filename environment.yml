@@ -1,0 +1,16 @@
+# The Domaino environment: conda env create -f environment.yml
+name: domaino
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - pip
+  - mmseqs2            # homology search for the leakage-clean splits
+  - pip:
+      - torch==2.6.0
+      - fair-esm==2.0.0
+      - numpy
+      - scipy
+      - jsonschema     # API contract validation in the service
+      - wandb          # optional run logging (--wandb)

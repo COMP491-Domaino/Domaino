@@ -51,12 +51,28 @@ def load_truth(records_path: str, wanted: set) -> Dict[str, Dict[str, Any]]:
     return found
 
 
+def decoder_caveat(methods: Dict[str, Any]) -> str:
+    """Say which Domaino rows decoded with validation-tuned settings."""
+    rows = {n: m["model"].get("decoder") for n, m in methods.items() if "model" in m}
+    tuned = [n for n, d in rows.items() if d]
+    if not tuned:
+        return ("Domaino's post-processing thresholds are untuned defaults. T3.5 "
+                "tunes them on validation data, so these numbers are a floor.")
+    if len(tuned) == len(rows):
+        return ("Every Domaino row decodes with the settings T3.5 tuned on validation "
+                "data and stored in its checkpoint; the benchmark chose nothing.")
+    return ("Decoded with T3.5's validation-tuned settings: " + ", ".join(tuned)
+            + ". The other Domaino rows use the decoder defaults.")
+
+
 def predict_all(
     checkpoint_path: str,
     truth: Dict[str, Dict[str, Any]],
     store: EmbeddingStore,
     max_tokens: int,
     device_name: Optional[str] = None,
+    embeddings_root: Optional[str] = None,
+    split: str = "benchmark_chainsaw",
 ) -> Tuple[Dict[str, List[List[Tuple[int, int]]]], Dict[str, Any]]:
     """Run one checkpoint over every chain, returning its predicted domains."""
     import torch
@@ -89,6 +105,8 @@ def predict_all(
         "epoch": payload.get("epoch"),
         protocol.CHECKPOINT_METRIC: payload.get(protocol.CHECKPOINT_METRIC),
         "parameters": sum(p.numel() for p in network.parameters()),
+        # Empty means the decoder's defaults; a T3.5-tuned copy carries its own.
+        "decoder": dict((payload.get("config") or {}).get("decoder") or {}),
     }
 
     examples = [
@@ -96,22 +114,42 @@ def predict_all(
         for chain_id, entry in sorted(truth.items())
         if chain_id in store
     ]
-    batcher = EmbeddingBatcher(store, device=device)
-    decoder = dec.DomainDecoder()
+    uses_structure = architecture == "pairwise" and network.uses_structure
+    info["structure"] = uses_structure
+    structure_stores = None
+    if uses_structure:
+        from .data import open_structure_stores
+
+        if embeddings_root is None:
+            raise ValueError(f"{checkpoint_path} reads AlphaFold structure; pass embeddings_root")
+        structure_stores = open_structure_stores(embeddings_root, split)
+    batcher = EmbeddingBatcher(store, device=device, structure_stores=structure_stores)
+    max_pixels = (
+        int((payload.get("config") or {}).get("max_pair_pixels", 8_000_000))
+        if uses_structure else None
+    )
+    # The decoder travels with the checkpoint (a tuned copy carries its T3.5
+    # thresholds); checkpoints from before that carry none and decode as
+    # they always did.
+    decoder = dec.DomainDecoder(
+        dec.DecoderConfig(**dict((payload.get("config") or {}).get("decoder") or {}))
+    )
     predictions: Dict[str, List[List[Tuple[int, int]]]] = {}
 
     with torch.no_grad():
-        for batch in iter_epoch(examples, max_tokens, seed=0, shuffle=False):
+        for batch in iter_epoch(examples, max_tokens, seed=0, shuffle=False,
+                                max_pixels=max_pixels):
             features, mask, _ = batcher.build(batch)
-            out = network(features, mask=mask)
+            if uses_structure:
+                out = network(features, mask=mask, structure=batcher.structure(batch))
+            else:
+                out = network(features, mask=mask)
             if architecture == "pairwise":
                 residue = torch.softmax(out["residue_logits"].float(), dim=-1)
                 residue = residue.cpu().numpy()
                 for row, example in enumerate(batch):
                     pair = torch.sigmoid(
-                        network.pair_head(
-                            out["features"][row : row + 1, : example.length]
-                        )[0].float()
+                        network.pair_matrix(out, row, example.length).float()
                     ).cpu().numpy()
                     result = decoder.decode(residue[row, : example.length], pair)
                     predictions[example.chain_id] = [list(d) for d in result.domains]
@@ -245,7 +283,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for chain, row in published.items():
         if chain not in embedded:
             continue
-        truth_domains = bench.parse_chopping(row.get("true_chopping", ""), offset=1)
+        truth_domains = bench.chainsaw_domains(row, "true")
         if not truth_domains:
             continue
         their_truth[chain] = truth_domains
@@ -254,7 +292,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 chain_id=chain,
                 length=max(e for d in truth_domains for _, e in d),
                 truth=truth_domains,
-                predicted=bench.parse_chopping(row.get("pred_chopping", ""), offset=1),
+                predicted=bench.chainsaw_domains(row, "pred"),
             )
         )
     if chainsaw_rows:
@@ -272,7 +310,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 1
         log(f"running {path}")
         predictions, info = predict_all(
-            path, embedded, store, max_tokens, args.device
+            path, embedded, store, max_tokens, args.device,
+            embeddings_root=str(file_config["embeddings_root"]), split=args.embedding_split,
         )
         info["dataset_version"] = entry.get("dataset_version", "unknown")
         rows = [
@@ -286,9 +325,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ]
         # The dataset is in the name: two rows reading "Domaino pairwise"
         # trained on different amounts of data would be unreadable.
-        name = f"Domaino {info['architecture']} / {info['dataset_version']}"
+        # A checkpoint given by path carries no registry dataset version, so
+        # its run id names the row instead; two such rows must not collide.
+        tag = info["dataset_version"]
+        if tag == "unknown":
+            tag = str(info.get("run_id") or os.path.basename(path))
+        name = f"Domaino {info['architecture']} / {tag}"
         methods[name] = {
-            "input": "sequence",
+            "input": "sequence + AlphaFold" if info["structure"] else "sequence",
             "checkpoint": path,
             "model": info,
             "groups": bench.grouped_scores(rows),
@@ -321,19 +365,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             {c: e["domains"] for c, e in embedded.items()}, their_truth
         ),
         "caveats": [
-            "Chainsaw reads 3D structure (pairwise Ca distances and predicted "
-            "secondary structure); Domaino reads sequence alone. The gap is "
-            "the measurement this project exists to make, not a like-for-like "
-            "contest.",
-            "Chainsaw's published IoU column cannot be reproduced from its own "
-            "choppings by a residue-level domain IoU, and the metric details "
-            "are in Supplementary Material we do not have. Both their figure "
-            "and our recomputation of it are reported.",
+            "Chainsaw reads the experimental 3D structure (pairwise Ca distances and "
+            "secondary structure). Domaino reads the sequence; rows marked "
+            "'sequence + AlphaFold' also read the AlphaFold DB model of the chain "
+            "(pLDDT, Ca distances, PAE), never the experimental structure.",
+            "Chainsaw's published IoU weights each domain by its length and reproduces "
+            "exactly from its released file (see paper_metrics); the mean IoU column here "
+            "weights domains equally. Its true_chopping column is wrong for 257 chains, so "
+            "the truth is read from the named columns instead. Reports generated before "
+            "2026-11-30 read true_chopping and understate Chainsaw.",
             "The two ground truths index different coordinate spaces "
             "(observed structure residues versus SEQRES), so each method is "
             "scored against its own; see ground_truth_agreement.",
-            "Domaino's post-processing thresholds are untuned defaults. T3.5 "
-            "tunes them on validation data, so these numbers are a floor.",
+            decoder_caveat(methods),
         ],
     }
 

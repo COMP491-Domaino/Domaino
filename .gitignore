@@ -18,3 +18,10 @@ logs/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Model checkpoints are released as GitHub release assets, not committed
+checkpoints/
+*.pt
+
+# Weights & Biases run files
+wandb/

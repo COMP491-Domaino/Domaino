@@ -18,11 +18,12 @@ memory map, so an epoch touches only the rows it needs rather than loading
 
 from __future__ import annotations
 
+import os
 import random
 from dataclasses import dataclass, field
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
-from ..data.schema import ChainRecord, Supervision, read_jsonl
+from ..data.schema import ChainRecord, Supervision, first_per_sequence, read_jsonl
 from ..model.embedding_store import EmbeddingStore
 from ..model.losses import supervision_for
 
@@ -71,6 +72,7 @@ def load_examples(
     limit: Optional[int] = None,
     require_labels: bool = False,
     with_sequences: bool = False,
+    unique_sequences: bool = False,
 ) -> List[ChainExample]:
     """Load one split's chains, keeping only those that can actually train.
 
@@ -79,10 +81,19 @@ def load_examples(
     unpredictable and the comparison between architectures unfair. A
     fine-tuning run encodes from sequence and passes no store, so that filter
     does not apply to it.
+
+    With `unique_sequences`, only the first chain of each distinct sequence is
+    kept (see `first_per_sequence`), so a protein crystallised a hundred times
+    counts once.
     """
     keep = set(members)
+    records = (
+        r for r in read_jsonl(records_path) if r.chain_id in keep and r.sequence
+    )
+    if unique_sequences:
+        records = iter(first_per_sequence(records))
     examples: List[ChainExample] = []
-    for record in read_jsonl(records_path):
+    for record in records:
         if record.chain_id not in keep or not record.sequence:
             continue
         if store is not None and record.chain_id not in store:
@@ -122,12 +133,15 @@ def batch_by_tokens(
     max_tokens: int,
     shuffle: bool = True,
     seed: int = 0,
+    max_pixels: Optional[int] = None,
 ) -> List[List[int]]:
     """Group example indices into batches under a padded-token budget.
 
     Sorting by length first keeps padding waste small; the batches are then
     shuffled so that epoch order is not correlated with chain length, which
-    would otherwise make the loss curve a function of length.
+    would otherwise make the loss curve a function of length. `max_pixels`
+    additionally caps the padded ``length^2`` sum, for models that form a
+    full pair map per chain; a single chain over it still gets a batch.
     """
     order = sorted(range(len(examples)), key=lambda i: examples[i].length)
     batches: List[List[int]] = []
@@ -135,7 +149,10 @@ def batch_by_tokens(
     longest = 0
     for index in order:
         candidate = max(longest, examples[index].length)
-        if current and candidate * (len(current) + 1) > max_tokens:
+        too_many_pixels = bool(max_pixels) and (
+            candidate * candidate * (len(current) + 1) > max_pixels  # type: ignore[operator]
+        )
+        if current and (candidate * (len(current) + 1) > max_tokens or too_many_pixels):
             batches.append(current)
             current, longest = [index], examples[index].length
         else:
@@ -151,10 +168,27 @@ def batch_by_tokens(
 class EmbeddingBatcher:
     """Assembles padded embedding tensors for a batch of chains."""
 
-    def __init__(self, store: EmbeddingStore, device=None) -> None:
+    def __init__(self, store: EmbeddingStore, device=None,
+                 structure_stores: Optional[Sequence[object]] = None) -> None:
         self.store = store
         self.device = device
         self.dim = store.meta.dim
+        # AlphaFold `StructureStore`s; a chain in none of them is returned as
+        # all-missing by `structure`.
+        self.structure_stores = list(structure_stores) if structure_stores else []
+
+    def structure(self, examples: Sequence[ChainExample]):
+        """Padded uint8 ``(plddt, distance, pae)`` tensors for a batch."""
+        import torch
+
+        from ..model.structure import pad_structures
+
+        longest = max(e.length for e in examples)
+        arrays = pad_structures(self.structure_stores, examples, longest)
+        tensors = tuple(torch.from_numpy(a) for a in arrays)
+        if self.device is not None:
+            tensors = tuple(t.to(self.device, non_blocking=True) for t in tensors)
+        return tensors
 
     def build(self, examples: Sequence[ChainExample]):
         """Return ``(features, mask, lengths)`` for a batch.
@@ -185,12 +219,65 @@ class EmbeddingBatcher:
         return out_features, out_mask, lengths
 
 
+def open_structure_stores(embeddings_root: str, split: str) -> List[object]:
+    """The AlphaFold structure store of a split, as a list (empty when absent)."""
+    from ..model.structure import StructureStore, structure_store_path
+
+    path = structure_store_path(embeddings_root, split)
+    if not os.path.exists(os.path.join(path, "index.json")):
+        raise FileNotFoundError(f"no structure store at {path}; run domaino.data.afdb features")
+    return [StructureStore(path)]
+
+
+def epoch_examples(
+    examples: Sequence[ChainExample],
+    seed: int,
+    multidomain_weight: float = 1.0,
+    epoch_size: Optional[int] = None,
+    discontinuous_weight: float = 1.0,
+) -> List[ChainExample]:
+    """The chains one training epoch visits, with multidomain chains upweighted.
+
+    Multidomain chains are where the model fails, and they are a minority of
+    the data, so each is visited `multidomain_weight` times as often as a
+    single-domain chain. With `epoch_size` unset, an epoch is one weighted pass:
+    every chain appears floor(weight) times plus once more with probability
+    equal to the fraction. With `epoch_size` set, an epoch is that many chains
+    drawn with replacement in proportion to the weights, which keeps the
+    amount of training per epoch fixed whatever the deduplication or weighting
+    did to the number of chains. A chain holding a discontinuous domain -- the
+    rarest and hardest case, 14% of dataset_v2's training sequences -- gets
+    `discontinuous_weight` instead when that is larger.
+    """
+    import math
+
+    rng = random.Random(seed)
+    weights = []
+    for example in examples:
+        weight = multidomain_weight if example.n_domains > 1 else 1.0
+        if any(len(segments) > 1 for segments in example.domains):
+            weight = max(weight, discontinuous_weight)
+        weights.append(weight)
+    if epoch_size:
+        return rng.choices(list(examples), weights=weights, k=int(epoch_size))
+    chosen: List[ChainExample] = []
+    for example, weight in zip(examples, weights):
+        whole = int(math.floor(weight))
+        chosen.extend([example] * whole)
+        if rng.random() < weight - whole:
+            chosen.append(example)
+    return chosen
+
+
 def iter_epoch(
     examples: Sequence[ChainExample],
     max_tokens: int,
     seed: int,
     shuffle: bool = True,
+    max_pixels: Optional[int] = None,
 ) -> Iterator[List[ChainExample]]:
     """Yield one epoch's batches as lists of examples."""
-    for batch in batch_by_tokens(examples, max_tokens, shuffle=shuffle, seed=seed):
+    for batch in batch_by_tokens(
+        examples, max_tokens, shuffle=shuffle, seed=seed, max_pixels=max_pixels
+    ):
         yield [examples[i] for i in batch]

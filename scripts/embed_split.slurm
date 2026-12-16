@@ -10,8 +10,8 @@
 #
 # Precompute frozen ESM-2 residue embeddings for one dataset split (task T2.2).
 #
-#   PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/embed_split.slurm train
-#   PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/embed_split.slurm validation 4000
+#   PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/embed_split.slurm train
+#   PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/embed_split.slurm validation 4000
 #
 # Weights come from the TORCH_HOME cache named in the config, so the compute
 # node never needs outbound internet.
@@ -33,4 +33,4 @@ nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null || tr
 echo
 
 PYTHONPATH=src "${PYTHON}" -m domaino.model.embed \
-    --config "${CONFIG}" --split "${SPLIT}" ${LIMIT:+--limit "${LIMIT}"}
+    --config "${CONFIG}" --split "${SPLIT}" ${LIMIT:+--limit "${LIMIT}"} ${EXTRA:-}

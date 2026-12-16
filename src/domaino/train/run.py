@@ -28,7 +28,7 @@ from ..model import classifier as clf
 from ..model.embed import load_config, split_members
 from ..model.embedding_store import EmbeddingStore
 from . import protocol
-from .data import EmbeddingBatcher, load_examples
+from .data import EmbeddingBatcher, load_examples, open_structure_stores
 from .trainer import ARCHITECTURES, TrainConfig, train
 
 
@@ -58,6 +58,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--epochs", type=int, default=None)
     parser.add_argument("--dropout", type=float, default=None)
     parser.add_argument(
+        "--set", action="append", default=[], metavar="FIELD=VALUE",
+        help="override one training field, e.g. --set ema_decay=0.999 or "
+        "--set lr_schedule=cosine; VALUE is read as JSON, else as a string. "
+        "Repeatable. The run record stores the resulting config.",
+    )
+    parser.add_argument(
+        "--max-run-hours", type=float, default=None,
+        help="stop gracefully after the first epoch that ends past this many hours",
+    )
+    parser.add_argument(
         "--no-classifier", action="store_true",
         help="train segmentation only, leaving the hierarchical classifier off",
     )
@@ -70,6 +80,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         help="small subset and few epochs: exercises the whole path quickly",
     )
     parser.add_argument("--name", default=None)
+    parser.add_argument(
+        "--wandb", nargs="?", const="domaino", default=None, metavar="PROJECT",
+        help="log the run to Weights & Biases (project name, default 'domaino'); "
+        "WANDB_MODE=offline logs locally for a later `wandb sync`",
+    )
     args = parser.parse_args(argv)
 
     import torch
@@ -87,6 +102,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         overrides["epochs"] = args.epochs
     if args.dropout is not None:
         overrides["dropout"] = args.dropout
+    if args.max_run_hours is not None:
+        overrides["max_run_hours"] = args.max_run_hours
+    for assignment in args.set:
+        field_name, _, raw = assignment.partition("=")
+        if not field_name or not _:
+            parser.error(f"--set expects FIELD=VALUE, got {assignment!r}")
+        try:
+            overrides[field_name] = json.loads(raw)
+        except json.JSONDecodeError:
+            overrides[field_name] = raw
     if args.no_classifier:
         overrides["train_classifier"] = False
     if args.source_aware:
@@ -102,6 +127,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 "val_limit": 500,
                 "max_tokens": 12000,
                 "accumulate_steps": 1,
+                # A fixed epoch size is sized for the full split; on the
+                # smoke subset an epoch is one weighted pass instead.
+                "epoch_size": None,
             }
         )
     config = TrainConfig(**overrides)
@@ -140,12 +168,28 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     train_examples = load_examples(
         records_path, split_members(manifest_dir, "train"),
         stores.get("train"), config.train_limit, with_sequences=finetuning,
+        unique_sequences=config.unique_sequences,
     )
     val_examples = load_examples(
         records_path, split_members(manifest_dir, "validation"),
         stores.get("validation"), config.val_limit, with_sequences=finetuning,
     )
-    log(f"train {len(train_examples)} chains | validation {len(val_examples)} chains")
+    log(
+        f"train {len(train_examples)} chains"
+        + (" (one per distinct sequence)" if config.unique_sequences else "")
+        + f" | validation {len(val_examples)} chains"
+    )
+    if config.multidomain_weight != 1.0 or config.epoch_size:
+        multi = sum(1 for e in train_examples if e.n_domains > 1)
+        log(
+            f"epoch sampling: multidomain x{config.multidomain_weight} "
+            f"({multi} of {len(train_examples)} chains are multidomain), "
+            f"epoch size {config.epoch_size or 'one weighted pass'}"
+        )
+    if config.discontinuous_weight != 1.0:
+        disc = sum(1 for e in train_examples if any(len(d) > 1 for d in e.domains))
+        log(f"epoch sampling: discontinuous x{config.discontinuous_weight} "
+            f"({disc} of {len(train_examples)} chains hold a discontinuous domain)")
     log(
         "loss: "
         + (
@@ -169,13 +213,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
 
     registry = protocol.ExperimentRegistry(str(file_config["registry_dir"]))
-    remaining = registry.budget_remaining()
+    # A config may set "budget_gpu_hours" to null to run without a total
+    # budget; otherwise T3.1's budget applies to its registry.
+    budget = file_config.get("budget_gpu_hours", protocol.BUDGET_GPU_HOURS)
+    spent = registry.spent_gpu_hours()
+    remaining = float("inf") if budget is None else round(float(budget) - spent, 3)
     log(
-        f"budget: {registry.spent_gpu_hours()} of "
-        f"{protocol.BUDGET_GPU_HOURS} GPU-hours spent, {remaining} left"
+        f"budget: {spent} GPU-hours spent"
+        + (", no total budget" if budget is None else f" of {budget}, {remaining} left")
     )
     if remaining <= 0 and not args.smoke:
-        log("the T3.2 computing budget is exhausted; not starting another run")
+        log(
+            f"the computing budget of {file_config['registry_dir']} is "
+            "exhausted; not starting another run"
+        )
         return 1
 
     # Read from the config rather than taken from `protocol`: a run on a
@@ -187,9 +238,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "dataset_version": dataset_version,
         "encoder": model_name,
     }
+    # Each experiment family keeps its own registry and prefix (T3.2's runs
+    # are "t32-..."), so later tasks neither mix with nor spend T3.2's budget.
+    prefix = str(file_config.get("run_prefix", "t32"))
+    task = f"{prefix[:2].upper()}.{prefix[2:]}"  # "t34" -> "T3.4"
     record = protocol.RunRecord(
-        run_id=protocol.run_id(identity, prefix=f"t32-{args.architecture}"),
-        name=args.name or f"T3.2 {args.architecture}"
+        run_id=protocol.run_id(identity, prefix=f"{prefix}-{args.architecture}"),
+        name=args.name or f"{task} {args.architecture}"
         + (" (smoke)" if args.smoke else ""),
         architecture=args.architecture,
         dataset_version=dataset_version,
@@ -209,12 +264,26 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     registry.save(record)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    structure_stores = {
+        split: open_structure_stores(embeddings_root, split) for split in ("train", "validation")
+    } if config.structure_inputs and stores else {}
+    for split, opened in structure_stores.items():
+        log(f"AlphaFold structure for {split}: {len(opened[0])} chains in the store")
     batcher = (
-        EmbeddingBatcher(stores["train"], device=device) if stores else None
+        EmbeddingBatcher(stores["train"], device=device,
+                         structure_stores=structure_stores.get("train")) if stores else None
     )
     val_batcher = (
-        EmbeddingBatcher(stores["validation"], device=device) if stores else None
+        EmbeddingBatcher(stores["validation"], device=device,
+                         structure_stores=structure_stores.get("validation")) if stores else None
     )
+
+    on_step = on_epoch = None
+    wandb_run = None
+    if args.wandb:
+        wandb_run, on_step, on_epoch = _start_wandb(
+            args.wandb, record, identity, log, label=args.name
+        )
 
     record = train(
         config=config,
@@ -228,7 +297,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         checkpoint_dir=str(file_config["checkpoint_dir"]),
         feature_dim=feature_dim,
         log=log,
+        on_step=on_step,
+        on_epoch=on_epoch,
     )
+    if wandb_run is not None:
+        wandb_run.summary["selected_epoch"] = record.selected.get("epoch")
+        wandb_run.summary["selected_val_mean_iou"] = record.selected.get(
+            protocol.CHECKPOINT_METRIC
+        )
+        wandb_run.finish()
 
     log("")
     log(f"selected: {json.dumps(record.selected)}")
@@ -255,6 +332,57 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     log(f"runtime {record.runtime_seconds / 60:.1f} min, {record.gpu_hours} GPU-hours")
     log(f"record: {registry.path_for(record.run_id)}")
     return 0
+
+
+def _start_wandb(project: str, record, identity: Dict[str, Any], log, label=None):
+    """Open a Weights & Biases run and return it with the trainer's observers.
+
+    Only metrics and the run's configuration are sent, never sequences. Files
+    go under logs/, which git ignores. On a node without internet, set
+    WANDB_MODE=offline and run `wandb sync` from the login node.
+    """
+    import wandb
+
+    run = wandb.init(
+        project=project,
+        # The run id ties the dashboard to reports/; a --name, when given, is
+        # appended so sweep arms are readable at a glance.
+        name=f"{record.run_id} {label}" if label else record.run_id,
+        config={**identity["config"], "dataset_version": identity["dataset_version"],
+                "encoder": identity["encoder"]},
+        dir=os.path.abspath("logs"),
+        tags=[record.architecture, identity["dataset_version"]],
+    )
+    log(f"wandb: logging to project {project!r} as {record.run_id} "
+        f"(mode {os.environ.get('WANDB_MODE', 'online')})")
+
+    def on_step(metrics: Dict[str, Any]) -> None:
+        wandb.log(metrics)
+
+    def on_epoch(entry: Dict[str, Any], scores: Dict[str, Any]) -> None:
+        logged: Dict[str, Any] = {"epoch": entry["epoch"],
+                                  "train/epoch_loss": entry["train_loss"],
+                                  "train/epoch_learning_rate": entry.get("learning_rate")}
+        alt = scores.get("alt_decoder", "alt")
+        for key, decoder in (("segmentation", "val"),
+                             ("segmentation_alt_decoder", f"val_{alt}_decoder")):
+            for group, row in dict(scores.get(key, {})).items():
+                for metric in ("mean_iou", "pct_correct_at_080", "domain_count_mae",
+                               "domain_count_exact", "mean_boundary_error"):
+                    if row.get(metric) is not None:
+                        logged[f"{decoder}/{group}/{metric}"] = row[metric]
+                if row.get("domains_true"):
+                    logged[f"{decoder}/{group}/predicted_to_true_domains"] = round(
+                        row["domains_predicted"] / row["domains_true"], 4
+                    )
+        classification = scores.get("classification_true_segments")
+        if classification:
+            logged["val_cath/h_coverage"] = classification["h_coverage"]
+            for level, row in dict(classification["levels"]).items():
+                logged[f"val_cath/{level}_accuracy"] = row["accuracy"]
+        wandb.log(logged)
+
+    return run, on_step, on_epoch
 
 
 if __name__ == "__main__":

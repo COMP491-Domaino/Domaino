@@ -33,8 +33,9 @@ from ..model import decode as dec
 from ..model import losses as loss_terms
 from ..model import query_segmentation as qs
 from ..model import segmentation as seg
+from ..model.structure import drop_structures
 from . import protocol
-from .data import ChainExample, EmbeddingBatcher, iter_epoch
+from .data import ChainExample, EmbeddingBatcher, epoch_examples, iter_epoch
 
 ARCHITECTURES = ("pairwise", "query")
 
@@ -100,19 +101,123 @@ class TrainConfig:
     label_min_h_support: int = 10
     loss_weighting: str = "balanced"
 
+    # -- T3.4 training-signal fixes. Every default reproduces the T3.2 runs,
+    # and `as_dict` leaves defaults out, so the run ids of existing configs do
+    # not change.
+    # "balanced" gives up to half of each chain's pair budget to
+    # different-domain pairs instead of sampling uniformly.
+    pair_sampling: str = "uniform"
+    # Pair budget grows with chain length when set (see seg.pair_budget).
+    pairs_per_residue: int = 0
+    max_pairs_per_chain: int = 40000
+    # "sqrt_inverse" weights the residue classes by square-root inverse
+    # frequency, so the rare boundary band is learnt with confidence.
+    residue_class_weighting: str = "none"
+    # Train on one chain per distinct sequence.
+    unique_sequences: bool = False
+    # Visit multidomain chains this many times as often as single-domain ones.
+    multidomain_weight: float = 1.0
+    # Chains per epoch, drawn by weight; None means one weighted pass.
+    epoch_size: Optional[int] = None
+    # DecoderConfig fields for validation decoding; empty means the defaults.
+    decoder: Dict[str, Any] = field(default_factory=dict)
+
+    # -- Run limits. The defaults are T3.1's protocol caps; None lifts a cap,
+    # so a run trains until early stopping says it has converged.
+    epoch_cap: Optional[int] = protocol.MAX_EPOCHS
+    max_run_hours: Optional[float] = protocol.MAX_RUN_HOURS
+    early_stopping_patience: int = protocol.EARLY_STOPPING_PATIENCE
+    # "plateau" halves the learning rate (by `lr_factor`) after `lr_patience`
+    # epochs without a validation improvement, down to `min_learning_rate`;
+    # "constant" is the T3.2 behaviour.
+    lr_schedule: str = "constant"
+    lr_factor: float = 0.5
+    lr_patience: int = 2
+    min_learning_rate: float = 1e-5
+    # "cosine" (above) decays from learning_rate to min_learning_rate over
+    # `epochs` epochs along a half cosine, smoothly and without waiting for a
+    # noisy validation curve to stall.
+    # Exponential moving average of the weights, evaluated and checkpointed in
+    # place of the raw weights; None turns it off. Averaging over the last
+    # ~1/(1-decay) steps damps step-to-step noise and usually generalises
+    # better than any single step's weights.
+    ema_decay: Optional[float] = None
+
+    # Cap on sum(length^2) per batch when the run forms 2D maps (AlphaFold
+    # structure input), which bounds their memory.
+    max_pair_pixels: int = 8_000_000
+
+    # -- Pretraining. A checkpoint whose segmentation network initialises
+    # this run's (fine-tuning after TED pretraining); None trains from scratch.
+    init_checkpoint: Optional[str] = None
+
+    # -- Discontinuous domains and long-range context.
+    # A chain with a discontinuous domain is drawn this many times as often
+    # as a single-domain chain (when larger than multidomain_weight).
+    discontinuous_weight: float = 1.0
+    # pair_sampling "structured": this share of each chain's pair budget goes
+    # to cross-segment and domain-vs-insert pairs (seg.discontinuity_pairs).
+    hard_pair_fraction: float = 0.25
+    # Self-attention layers after the convolutional trunk; 0 is none.
+    attention_layers: int = 0
+    attention_heads: int = 8
+
+    # -- AlphaFold structure (see model/structure.py). On, the run reads
+    # a structure store beside each embedding cache; a chain with no AlphaFold
+    # model is read as all-missing. `structure_dropout` hides the whole
+    # structure of that fraction of training chains, so the network stays
+    # good on sequences without a model.
+    structure_inputs: bool = False
+    structure_channels: int = 32
+    structure_attention_bias: bool = True
+    structure_dropout: float = 0.15
+
     def __post_init__(self) -> None:
         if self.architecture not in ARCHITECTURES:
             raise ValueError(f"unknown architecture: {self.architecture}")
         if self.accumulate_steps < 1:
             raise ValueError("accumulate_steps must be at least 1")
-        if self.epochs > protocol.MAX_EPOCHS:
+        if self.epoch_cap is not None and self.epochs > self.epoch_cap:
             raise ValueError(
-                f"epochs {self.epochs} exceeds the protocol cap "
-                f"{protocol.MAX_EPOCHS}"
+                f"epochs {self.epochs} exceeds the epoch cap {self.epoch_cap}"
             )
+        if self.lr_schedule not in ("constant", "plateau", "cosine"):
+            raise ValueError(f"unknown lr_schedule: {self.lr_schedule}")
+        if self.ema_decay is not None and not 0.0 < self.ema_decay < 1.0:
+            raise ValueError("ema_decay must be between 0 and 1")
+        if self.early_stopping_patience < 1:
+            raise ValueError("early_stopping_patience must be at least 1")
+        if self.pair_sampling not in ("uniform", "balanced", "structured"):
+            raise ValueError(f"unknown pair_sampling: {self.pair_sampling}")
+        if self.residue_class_weighting not in ("none", "sqrt_inverse"):
+            raise ValueError(
+                f"unknown residue_class_weighting: {self.residue_class_weighting}"
+            )
+        if self.multidomain_weight <= 0 or self.discontinuous_weight <= 0:
+            raise ValueError("chain weights must be positive")
+        if not 0.0 <= self.hard_pair_fraction < 1.0:
+            raise ValueError("hard_pair_fraction must be in [0, 1)")
+        if self.structure_inputs and (self.finetune_encoder or self.architecture != "pairwise"):
+            raise ValueError("structure inputs need the pairwise architecture on cached embeddings")
+        if not 0.0 <= self.structure_dropout < 1.0:
+            raise ValueError("structure_dropout must be in [0, 1)")
+        self.decoder_config()  # fail now, not after an epoch, on a bad decoder
+
+    def decoder_config(self) -> dec.DecoderConfig:
+        return dec.DecoderConfig(**dict(self.decoder or {}))
+
+    def pixel_budget(self) -> Optional[int]:
+        """The per-batch sum(length^2) cap, when the run forms 2D maps."""
+        return self.max_pair_pixels if self.structure_inputs else None
 
     def as_dict(self) -> Dict[str, Any]:
-        return asdict(self)
+        values = asdict(self)
+        # Fields added after T3.2 are omitted at their defaults, so a T3.2
+        # config hashes to the same run id it always had.
+        for name, default in _LATER_DEFAULTS.items():
+            if values.get(name) == default:
+                values.pop(name, None)
+        return values
 
     def loss_weights(self) -> loss_terms.LossWeights:
         return loss_terms.LossWeights(
@@ -120,6 +225,96 @@ class TrainConfig:
             boundary=self.boundary_weight,
             pairwise=self.pairwise_weight,
         )
+
+
+_LATER_DEFAULTS: Dict[str, Any] = {
+    "pair_sampling": "uniform",
+    "pairs_per_residue": 0,
+    "max_pairs_per_chain": 40000,
+    "residue_class_weighting": "none",
+    "unique_sequences": False,
+    "multidomain_weight": 1.0,
+    "epoch_size": None,
+    "decoder": {},
+    "epoch_cap": protocol.MAX_EPOCHS,
+    "max_run_hours": protocol.MAX_RUN_HOURS,
+    "early_stopping_patience": protocol.EARLY_STOPPING_PATIENCE,
+    "lr_schedule": "constant",
+    "lr_factor": 0.5,
+    "lr_patience": 2,
+    "min_learning_rate": 1e-5,
+    "ema_decay": None,
+    "max_pair_pixels": 8_000_000,
+    "init_checkpoint": None,
+    "discontinuous_weight": 1.0,
+    "hard_pair_fraction": 0.25,
+    "attention_layers": 0,
+    "attention_heads": 8,
+    "structure_inputs": False,
+    "structure_channels": 32,
+    "structure_attention_bias": True,
+    "structure_dropout": 0.15,
+}
+
+
+def load_pretrained(model: "CompleteModel", path: str) -> Dict[str, Any]:
+    """Initialise `model`'s segmentation network from a pretraining checkpoint.
+
+    The network must match exactly -- same widths, same attention -- so a
+    mismatch fails loudly instead of silently training from scratch. The one
+    exception is AlphaFold structure input: a sequence-only pretraining
+    initialises a structure network, whose structure paths start at zero. The
+    classifier is not copied: its outputs index the pretraining set's label
+    vocabulary (TED's superfamilies), which is not the fine-tuning set's, and
+    copying tensors that merely share a shape would assign wrong labels. It
+    trains from its fresh initialisation on the pretrained trunk's features.
+    """
+    import torch
+
+    payload = torch.load(path, map_location="cpu", weights_only=False)
+    state = payload["state"]
+    if state.get("architecture") != model.architecture:
+        raise ValueError(
+            f"{path} holds a {state.get('architecture')} network, this run is {model.architecture}"
+        )
+    missing, unexpected = model.segmentation.load_state_dict(state["segmentation"], strict=False)
+    fresh = [k for k in missing
+             if not k.startswith("structure_") and not k.endswith(".structure_weight")]
+    if fresh or unexpected:
+        raise ValueError(f"{path} does not match this network: missing {fresh}, unexpected {list(unexpected)}")
+    return {"checkpoint": path, "run_id": payload.get("run_id"),
+            "epoch": payload.get("epoch"), "classifier": "fresh",
+            "fresh_heads": sorted({k.split(".")[0] for k in missing})}
+
+
+class ParameterEMA:
+    """Exponential moving average of a set of parameters.
+
+    `swap` exchanges the averaged and the live values in place, so the same
+    model object can be evaluated and checkpointed with the average and then
+    swapped back to keep training on the live weights.
+    """
+
+    def __init__(self, parameters, decay: float) -> None:
+        self.parameters = list(parameters)
+        self.decay = decay
+        self.shadow = [p.detach().clone() for p in self.parameters]
+
+    def update(self) -> None:
+        import torch
+
+        with torch.no_grad():
+            for shadow, live in zip(self.shadow, self.parameters):
+                shadow.mul_(self.decay).add_(live.detach(), alpha=1.0 - self.decay)
+
+    def swap(self) -> None:
+        import torch
+
+        with torch.no_grad():
+            for shadow, live in zip(self.shadow, self.parameters):
+                held = live.detach().clone()
+                live.copy_(shadow)
+                shadow.copy_(held)
 
 
 class CompleteModel:
@@ -163,6 +358,11 @@ class CompleteModel:
                 input_dim=input_dim,
                 hidden_dim=config.hidden_dim,
                 dropout=config.dropout,
+                attention_layers=config.attention_layers,
+                attention_heads=config.attention_heads,
+                structure_inputs=config.structure_inputs,
+                structure_channels=config.structure_channels if config.structure_inputs else 0,
+                structure_attention_bias=config.structure_attention_bias,
             )
             self.segmentation = seg.build_network(self.seg_config).to(device)
         else:
@@ -268,9 +468,25 @@ def _sampled_pairs(model: CompleteModel, batch, config, source_aware: bool):
             skipped += 1
             continue
         target, supervised = seg.pair_targets(example.length, example.domains)
-        rows, cols = seg.sample_pairs(
-            supervised, limit=config.pairs_per_chain, seed=config.seed + row
+        limit = seg.pair_budget(
+            example.length,
+            config.pairs_per_chain,
+            config.pairs_per_residue,
+            config.max_pairs_per_chain,
         )
+        if config.pair_sampling == "structured":
+            rows, cols = seg.sample_pairs_structured(
+                target, supervised, example.domains, limit=limit,
+                seed=config.seed + row, hard_fraction=config.hard_pair_fraction,
+            )
+        elif config.pair_sampling == "balanced":
+            rows, cols = seg.sample_pairs_balanced(
+                target, supervised, limit=limit, seed=config.seed + row
+            )
+        else:
+            rows, cols = seg.sample_pairs(
+                supervised, limit=limit, seed=config.seed + row
+            )
         if not len(rows):
             continue
         pair_index.append(
@@ -287,7 +503,80 @@ def _sampled_pairs(model: CompleteModel, batch, config, source_aware: bool):
     return pair_index, pair_values, pair_weights, skipped
 
 
-def _segmentation_step(model: CompleteModel, features, mask, batch, config, out=None):
+def residue_metrics(residue_logits, residue_target, mask) -> Dict[str, float]:
+    """Training-batch accuracy of the residue head, and how it finds boundaries.
+
+    Boundary recall is the share of true boundary-band residues the head calls
+    boundary; precision the share of its boundary calls that are right. Low
+    recall is the residue-side signature of under-splitting.
+    """
+    import torch
+
+    with torch.no_grad():
+        predicted = residue_logits.argmax(dim=-1)
+        valid = mask > 0
+        target = residue_target
+        correct = (predicted == target) & valid
+        true_boundary = (target == seg.BOUNDARY) & valid
+        called_boundary = (predicted == seg.BOUNDARY) & valid
+        hits = (true_boundary & called_boundary).sum().float()
+        return {
+            "residue_accuracy": float(correct.sum().float() / valid.sum().clamp(min=1)),
+            "boundary_recall": float(hits / true_boundary.sum().clamp(min=1)),
+            "boundary_precision": float(hits / called_boundary.sum().clamp(min=1)),
+        }
+
+
+def pair_metrics(pair_logits, pair_target) -> Dict[str, float]:
+    """Training-batch accuracy of the pair head, separately per pair kind.
+
+    Different-domain accuracy is the share of residue pairs from two domains
+    that the head keeps apart: the number under-splitting drags down, and the
+    one balanced pair sampling exists to raise.
+    """
+    import torch
+
+    with torch.no_grad():
+        same_predicted = pair_logits.reshape(-1) > 0
+        target = pair_target.reshape(-1) > 0.5
+        out: Dict[str, float] = {}
+        if target.any():
+            out["pair_accuracy_same_domain"] = float(same_predicted[target].float().mean())
+        if (~target).any():
+            out["pair_accuracy_different_domain"] = float(
+                (~same_predicted[~target]).float().mean()
+            )
+        return out
+
+
+def cath_accuracy(logits: Dict[str, Any], encoded: Dict[str, Any]) -> Dict[str, float]:
+    """Per-level accuracy of the classifier on a batch's true segments."""
+    import torch
+
+    out: Dict[str, float] = {}
+    with torch.no_grad():
+        for level, level_logits in logits.items():
+            target = encoded.get(level)
+            if target is None:
+                continue
+            valid = target != -100
+            if valid.any():
+                hits = (level_logits.argmax(dim=-1) == target) & valid
+                out[f"cath_accuracy_{level}"] = float(hits.sum().float() / valid.sum())
+    return out
+
+
+def run_segmentation(model: CompleteModel, features, mask, structure=None):
+    """The segmentation network's forward, with AlphaFold structure when given."""
+    if structure is None:
+        return model.segmentation(features, mask=mask)
+    return model.segmentation(features, mask=mask, structure=structure)
+
+
+def _segmentation_step(
+    model: CompleteModel, features, mask, batch, config, out=None, with_metrics=False,
+    structure=None,
+):
     """Segmentation loss for one batch, per architecture.
 
     Two losses live here. The default is T2.3's combined one: a 3-way residue
@@ -299,7 +588,7 @@ def _segmentation_step(model: CompleteModel, features, mask, batch, config, out=
     import torch
 
     if out is None:
-        out = model.segmentation(features, mask=mask)
+        out = run_segmentation(model, features, mask, structure)
 
     if config.source_aware:
         return _source_aware_step(model, features, mask, batch, config, out)
@@ -314,19 +603,29 @@ def _segmentation_step(model: CompleteModel, features, mask, batch, config, out=
         pair_index, pair_values, _, _ = _sampled_pairs(
             model, batch, config, source_aware=False
         )
+        # Pair logits for the sampled pairs of every chain in the batch.
+        pair_logits = _gather_pairs(model, out, pair_index)
+        pair_target = (
+            torch.cat(pair_values).to(features.device)
+            if pair_values
+            else torch.zeros(1, device=features.device)
+        )
 
         total = seg.segmentation_loss(
             out["residue_logits"],
             residue_target,
-            # Pair logits for the sampled pairs of every chain in the batch.
-            _gather_pairs(model, out["features"], pair_index),
-            torch.cat(pair_values).to(features.device)
-            if pair_values
-            else torch.zeros(1, device=features.device),
+            pair_logits,
+            pair_target,
             mask=mask,
+            class_weights=getattr(model, "residue_class_weights", None),
         )
-        return total["loss"], out, {"residue": float(total["residue_loss"]),
-                                    "pair": float(total["pair_loss"])}
+        parts = {"residue": float(total["residue_loss"]),
+                 "pair": float(total["pair_loss"])}
+        if with_metrics:
+            parts.update(residue_metrics(out["residue_logits"], residue_target, mask))
+            if pair_values:
+                parts.update(pair_metrics(pair_logits, pair_target))
+        return total["loss"], out, parts
 
     targets = [qs.mask_targets(e.length, e.domains) for e in batch]
     result = qs.query_segmentation_loss(
@@ -386,7 +685,7 @@ def _source_aware_step(model: CompleteModel, features, mask, batch, config, out)
     )
     pair_logits = pair_target = pair_weight = None
     if pair_index:
-        pair_logits = _gather_pairs(model, out["features"], pair_index)
+        pair_logits = _gather_pairs(model, out, pair_index)
         pair_target = torch.cat(pair_values).to(features.device)
         pair_weight = torch.cat(pair_weights).to(features.device)
 
@@ -403,24 +702,20 @@ def _source_aware_step(model: CompleteModel, features, mask, batch, config, out)
     return result["loss"], out, parts
 
 
-def _gather_pairs(model: CompleteModel, features, pair_index):
+def _gather_pairs(model: CompleteModel, out, pair_index):
     """Score each chain's sampled pairs with the shared pair head."""
     import torch
 
     if not pair_index:
-        return torch.zeros(1, device=features.device)
+        return torch.zeros(1, device=out["features"].device)
     scores = []
     for row, pairs in enumerate(pair_index):
         rows, cols = pairs[0], pairs[1]
-        scores.append(
-            model.segmentation.pair_head.score_pairs(
-                features[row : row + 1], rows, cols
-            ).reshape(-1)
-        )
+        scores.append(model.segmentation.score_pair_set(out, row, rows, cols))
     return torch.cat(scores)
 
 
-def _classification_step(model: CompleteModel, features, batch, config):
+def _classification_step(model: CompleteModel, features, batch, config, with_metrics=False):
     """Classifier loss on ground-truth segments, pooled from trunk features."""
     import torch
 
@@ -455,25 +750,36 @@ def _classification_step(model: CompleteModel, features, batch, config):
     }
     logits = model.classifier(stacked)
     loss, parts = model.classifier.loss(logits, encoded)
+    if with_metrics:
+        parts = {**{f"cath_loss_{k}": v for k, v in parts.items()},
+                 **cath_accuracy(logits, encoded)}
     return loss, parts
 
 
-def _decode_batch(model: CompleteModel, out, batch) -> List[List[List[Tuple[int, int]]]]:
-    """Predicted domains for every chain in a batch."""
+def _decode_batch(
+    model: CompleteModel, out, batch, decoders: Optional[Sequence[Any]] = None
+):
+    """Predicted domains for every chain in a batch.
+
+    With several decoders (pairwise only), returns one list of predictions per
+    decoder; the network outputs are computed once and shared, so comparing
+    decoders costs decoding time only.
+    """
     import torch
 
     predictions = []
     if model.architecture == "pairwise":
-        decoder = dec.DomainDecoder()
+        decoders = list(decoders) if decoders else [dec.DomainDecoder()]
+        per_decoder: List[List[Any]] = [[] for _ in decoders]
         residue = torch.softmax(out["residue_logits"].float(), dim=-1).cpu().numpy()
         for row, example in enumerate(batch):
             pair = torch.sigmoid(
-                model.segmentation.pair_head(
-                    out["features"][row : row + 1, : example.length]
-                )[0].float()
+                model.segmentation.pair_matrix(out, row, example.length).float()
             ).cpu().numpy()
-            result = decoder.decode(residue[row, : example.length], pair)
-            predictions.append([list(d) for d in result.domains])
+            for index, decoder in enumerate(decoders):
+                result = decoder.decode(residue[row, : example.length], pair)
+                per_decoder[index].append([list(d) for d in result.domains])
+        return per_decoder if len(decoders) > 1 else per_decoder[0]
     else:
         for row, example in enumerate(batch):
             predictions.append(
@@ -499,9 +805,18 @@ def evaluate(
     import torch
 
     model.eval()
+    # The configured decoder decides the checkpoint metric; for the pairwise
+    # architecture the other decoder method is scored alongside, at its
+    # defaults, so each decoder's contribution is visible in every epoch.
+    primary = dec.DomainDecoder(config.decoder_config())
+    decoders = [primary]
+    alt_method = "likelihood" if primary.config.method == "boundary" else "boundary"
+    if model.architecture == "pairwise":
+        decoders.append(dec.DomainDecoder(dec.DecoderConfig(method=alt_method)))
     # Batching sorts by length, so a prediction is kept next to its own
     # example rather than matched back by position later.
     rows: List[Tuple[ChainExample, Any]] = []
+    alt_rows: List[Tuple[ChainExample, Any]] = []
     true_labels = {level: [] for level in ("C", "A", "T", "H")}
     true_predicted = {level: [] for level in ("C", "A", "T", "H")}
     abstained = 0
@@ -509,14 +824,20 @@ def evaluate(
 
     with torch.no_grad():
         for batch in iter_epoch(
-            examples, config.max_tokens, config.seed, shuffle=False
+            examples, config.max_tokens, config.seed, shuffle=False,
+            max_pixels=config.pixel_budget(),
         ):
             features, mask, _ = (
                 model.encode(batch) if model.encoder is not None
                 else batcher.build(batch)
             )
-            out = model.segmentation(features, mask=mask)
-            for example, prediction in zip(batch, _decode_batch(model, out, batch)):
+            structure = batcher.structure(batch) if config.structure_inputs else None
+            out = run_segmentation(model, features, mask, structure)
+            decoded = _decode_batch(model, out, batch, decoders)
+            if len(decoders) > 1:
+                decoded, alternative = decoded[0], decoded[1]
+                alt_rows.extend(zip(batch, alternative))
+            for example, prediction in zip(batch, decoded):
                 rows.append((example, prediction))
 
             if model.classifier is not None and model.hierarchy is not None:
@@ -546,9 +867,26 @@ def evaluate(
                                 labels.get(level, clf.UNRESOLVED)
                             )
 
-    # Segmentation, overall and per reporting group. A chain belongs to
-    # several groups ("all", "multidomain", "discontinuous", ...), so it is
-    # emitted once per group it belongs to.
+    results: Dict[str, Any] = {"segmentation": _score_groups(rows)}
+    if alt_rows:
+        results["segmentation_alt_decoder"] = _score_groups(alt_rows)
+        results["alt_decoder"] = alt_method
+    if classified:
+        scores = metrics.score_classification(true_labels, true_predicted)
+        results["classification_true_segments"] = {
+            "domains": classified,
+            "levels": scores.levels,
+            "h_coverage": round((classified - abstained) / classified, 4),
+        }
+    return results
+
+
+def _score_groups(rows) -> Dict[str, Any]:
+    """Segmentation, overall and per reporting group.
+
+    A chain belongs to several groups ("all", "multidomain", "discontinuous",
+    ...), so it is emitted once per group it belongs to.
+    """
     keys: List[str] = []
     expanded_predictions: List[Any] = []
     expanded_targets: List[Any] = []
@@ -567,16 +905,7 @@ def evaluate(
         grouped[group] = metrics.score_segmentation(preds, truths).as_dict()
     if "all" not in grouped:
         grouped["all"] = metrics.score_segmentation([], []).as_dict()
-
-    results: Dict[str, Any] = {"segmentation": grouped}
-    if classified:
-        scores = metrics.score_classification(true_labels, true_predicted)
-        results["classification_true_segments"] = {
-            "domains": classified,
-            "levels": scores.levels,
-            "h_coverage": round((classified - abstained) / classified, 4),
-        }
-    return results
+    return grouped
 
 
 def train(
@@ -591,8 +920,15 @@ def train(
     checkpoint_dir: str,
     feature_dim: Optional[int] = None,
     log=print,
+    on_step=None,
+    on_epoch=None,
 ) -> protocol.RunRecord:
-    """Train one model, selecting the checkpoint on validation mean IoU."""
+    """Train one model, selecting the checkpoint on validation mean IoU.
+
+    `on_step` and `on_epoch` are optional observers (wandb, in `run.py`):
+    `on_step(metrics)` every few optimiser steps and `on_epoch(entry, scores)`
+    after each validation. They only read; nothing they do affects training.
+    """
     import torch
 
     torch.manual_seed(config.seed)
@@ -607,6 +943,14 @@ def train(
             raise ValueError("feature_dim is required without a batcher")
         feature_dim = batcher.dim
     model = CompleteModel(config, feature_dim, hierarchy, device)
+    loaded = load_pretrained(model, config.init_checkpoint) if config.init_checkpoint else None
+    if loaded:
+        log(f"initialised from pretraining: {loaded}")
+    if config.residue_class_weighting == "sqrt_inverse" and config.architecture == "pairwise":
+        model.residue_class_weights = seg.residue_class_weights(
+            [(e.length, e.domains) for e in train_examples]
+        )
+        log(f"residue class weights (linker, domain, boundary): {model.residue_class_weights}")
     log(
         f"{config.architecture}: {model.parameter_count():,} parameters "
         f"(classifier {'on' if model.classifier is not None else 'off'})"
@@ -637,6 +981,35 @@ def train(
             f"checkpointing {'on' if config.gradient_checkpointing else 'off'}"
         )
     optimiser = torch.optim.AdamW(groups, weight_decay=config.weight_decay)
+    scheduler = None
+    if config.lr_schedule == "plateau":
+        # Stepped on the checkpoint metric after each validation, so the
+        # learning rate falls when the model stops improving rather than on a
+        # fixed timetable. The encoder group, when present, keeps its own
+        # floor two orders of magnitude below its starting rate.
+        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimiser,
+            mode=protocol.CHECKPOINT_MODE,
+            factor=config.lr_factor,
+            patience=config.lr_patience,
+            min_lr=[
+                config.min_learning_rate if group["name"] == "heads"
+                else group["lr"] * 0.01
+                for group in groups
+            ],
+        )
+    elif config.lr_schedule == "cosine":
+        floor = config.min_learning_rate / config.learning_rate
+        horizon = max(1, config.epochs - 1)
+
+        def cosine(epoch: int) -> float:
+            import math
+
+            progress = min(epoch, horizon) / horizon
+            return floor + (1.0 - floor) * 0.5 * (1.0 + math.cos(math.pi * progress))
+
+        scheduler = torch.optim.lr_scheduler.LambdaLR(optimiser, cosine)
+    ema = ParameterEMA(model.parameters(), config.ema_decay) if config.ema_decay else None
     use_amp = config.mixed_precision and device is not None and device.type == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     os.makedirs(checkpoint_dir, exist_ok=True)
@@ -645,25 +1018,47 @@ def train(
     best: Optional[float] = None
     stale = 0
 
+    global_step = 0
+    reweighted = (
+        config.multidomain_weight != 1.0 or config.discontinuous_weight != 1.0
+        or bool(config.epoch_size)
+    )
     for epoch in range(config.epochs):
         model.train()
         total_loss = 0.0
         batches = 0
         optimiser.zero_grad(set_to_none=True)
+        pool = (
+            epoch_examples(
+                train_examples, config.seed + epoch,
+                config.multidomain_weight, config.epoch_size,
+                discontinuous_weight=config.discontinuous_weight,
+            )
+            if reweighted
+            else train_examples
+        )
         for step, batch in enumerate(
-            iter_epoch(train_examples, config.max_tokens, config.seed + epoch)
+            iter_epoch(pool, config.max_tokens, config.seed + epoch,
+                       max_pixels=config.pixel_budget())
         ):
             features, mask, _ = (
                 model.encode(batch) if model.encoder is not None
                 else batcher.build(batch)
             )
+            structure = None
+            if config.structure_inputs:
+                structure = drop_structures(batcher.structure(batch), config.structure_dropout)
+            # Training-batch metrics are only computed on the steps that log
+            # them, so they cost nothing on the others.
+            want_metrics = on_step is not None and (global_step + 1) % 50 == 0
             with torch.amp.autocast("cuda", enabled=use_amp):
-                seg_loss, out, _ = _segmentation_step(
-                    model, features, mask, batch, config
+                seg_loss, out, seg_parts = _segmentation_step(
+                    model, features, mask, batch, config, with_metrics=want_metrics,
+                    structure=structure,
                 )
                 loss = seg_loss
-                clf_loss, _ = _classification_step(
-                    model, out["features"], batch, config
+                clf_loss, clf_parts = _classification_step(
+                    model, out["features"], batch, config, with_metrics=want_metrics
                 )
                 if clf_loss is not None:
                     # The fourth of T2.6's terms. It keeps its own weight
@@ -683,9 +1078,25 @@ def train(
                 scaler.step(optimiser)
                 scaler.update()
                 optimiser.zero_grad(set_to_none=True)
+                if ema is not None:
+                    ema.update()
 
             total_loss += float(loss)
             batches += 1
+            global_step += 1
+            if on_step is not None and global_step % 50 == 0:
+                metrics_now = {
+                    "train/loss": float(loss),
+                    "train/epoch": epoch,
+                    "train/step": global_step,
+                    "train/learning_rate": float(optimiser.param_groups[0]["lr"]),
+                }
+                for key, value in {**(seg_parts or {}), **(clf_parts or {})}.items():
+                    if isinstance(value, (int, float)):
+                        metrics_now[f"train/{key}"] = float(value)
+                if clf_loss is not None:
+                    metrics_now["train/classifier"] = float(clf_loss)
+                on_step(metrics_now)
 
         # Flush a partial accumulation window so its gradient is not discarded.
         if batches % config.accumulate_steps:
@@ -694,7 +1105,13 @@ def train(
             scaler.step(optimiser)
             scaler.update()
             optimiser.zero_grad(set_to_none=True)
+            if ema is not None:
+                ema.update()
 
+        # Validation and the checkpoint use the averaged weights; training
+        # resumes on the live ones after the checkpoint decision below.
+        if ema is not None:
+            ema.swap()
         scores = evaluate(model, val_examples, val_batcher, config)
         value = float(scores["segmentation"]["all"]["mean_iou"])
         entry = {
@@ -710,8 +1127,19 @@ def train(
             entry["val_h_coverage"] = scores["classification_true_segments"][
                 "h_coverage"
             ]
+        if "segmentation_alt_decoder" in scores:
+            entry["alt_decoder"] = scores["alt_decoder"]
+            entry["val_mean_iou_alt_decoder"] = float(
+                scores["segmentation_alt_decoder"]["all"]["mean_iou"]
+            )
+        multidomain = scores["segmentation"].get("multidomain")
+        if multidomain:
+            entry["val_multidomain_iou"] = float(multidomain["mean_iou"])
+        entry["learning_rate"] = float(optimiser.param_groups[0]["lr"])
         record.history.append(entry)
         log(f"  epoch {epoch:2d} {json.dumps(entry)}")
+        if on_epoch is not None:
+            on_epoch(entry, scores)
 
         if protocol.is_better(value, best):
             best = value
@@ -735,22 +1163,29 @@ def train(
             record.results = scores
         else:
             stale += 1
+        if ema is not None:
+            ema.swap()
 
         record.epochs_run = epoch + 1
         record.runtime_seconds = round(watch.seconds, 1)
         record.gpu_hours = watch.gpu_hours
         registry.save(record)
 
-        if stale >= protocol.EARLY_STOPPING_PATIENCE:
+        if isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+            scheduler.step(value)
+        elif scheduler is not None:
+            scheduler.step()
+
+        if stale >= config.early_stopping_patience:
             record.notes.append(
                 f"early stopped at epoch {epoch}: no improvement in "
                 f"{protocol.CHECKPOINT_METRIC} for {stale} epochs"
             )
             break
-        if watch.exceeded():
+        if config.max_run_hours is not None and watch.exceeded(config.max_run_hours):
             record.notes.append(
                 f"stopped at epoch {epoch}: run exceeded the "
-                f"{protocol.MAX_RUN_HOURS}h per-run cap"
+                f"{config.max_run_hours}h per-run cap"
             )
             break
 

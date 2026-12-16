@@ -18,7 +18,7 @@ import sys
 import time
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
-from ..data.schema import ChainRecord, read_jsonl
+from ..data.schema import ChainRecord, first_per_sequence, read_jsonl
 from .embedding_store import EmbeddingStore, EmbeddingWriter, StoreMeta, estimate_bytes
 from .representation import EncoderConfig, Esm2Encoder
 
@@ -51,12 +51,17 @@ def split_members(manifest_dir: str, split: str) -> List[str]:
 
 
 def iter_split_records(
-    records_path: str, wanted: Sequence[str], limit: Optional[int] = None
+    records_path: str,
+    wanted: Sequence[str],
+    limit: Optional[int] = None,
+    unique_sequences: bool = False,
 ) -> Iterator[ChainRecord]:
     """Stream records belonging to a split, longest-first for early failure.
 
     Ordering by length means an out-of-memory failure happens on the first
-    batch rather than hours in.
+    batch rather than hours in. With `unique_sequences`, only the chain the
+    trainer will use for each distinct sequence is embedded, which for
+    dataset_v2's training split is 57,773 chains instead of 262,991.
     """
     keep = set(wanted)
     selected = [
@@ -64,6 +69,8 @@ def iter_split_records(
         for record in read_jsonl(records_path)
         if record.chain_id in keep and record.sequence
     ]
+    if unique_sequences:
+        selected = first_per_sequence(selected)
     selected.sort(key=lambda r: -r.length)
     if limit:
         # Keep the length spread rather than only the longest chains.
@@ -78,6 +85,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--split", default="train")
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument(
+        "--unique-sequences", action="store_true",
+        help="embed one chain per distinct sequence (the one training uses)",
+    )
     parser.add_argument("--dry-run", action="store_true",
                         help="report how much the cache would cost, then stop")
     args = parser.parse_args(argv)
@@ -98,7 +109,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     members = split_members(manifest_dir, args.split)
     log(f"{args.split}: {len(members)} chains in the split")
-    records = list(iter_split_records(records_path, members, args.limit))
+    records = list(
+        iter_split_records(records_path, members, args.limit, args.unique_sequences)
+    )
     if not records:
         log("no records selected; nothing to do")
         return 1

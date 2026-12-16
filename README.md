@@ -1,38 +1,242 @@
 # Domaino
 
-Protein sequence based domain identification and classification.
+Protein domain boundary prediction and CATH classification from sequence.
 
-Domaino predicts, from an amino-acid sequence alone, where each domain of a
-protein begins and ends -- including domains made of several separated sequence
-intervals -- and assigns every detected domain a hierarchical CATH
-classification (Class, Architecture, Topology, Homologous superfamily).
+Domaino predicts where each domain of a protein begins and ends, including
+domains made of several separated sequence segments, and assigns every domain a
+hierarchical CATH classification (Class, Architecture, Topology, Homologous
+superfamily). It reads the amino-acid sequence through a frozen ESM-2 protein
+language model and, when one exists, the protein's predicted structure from the
+AlphaFold Protein Structure Database.
 
 COMP 491 Computer Engineering Design, Koç University. Advisor: Prof. Dr. Attila
 Gürsoy.
 
+[Final model](#final-model-t46) · [Results](#results) ·
+[Quick start](#quick-start) · [Repository layout](#repository-layout) ·
+[Data](#reproducing-the-dataset-from-scratch) ·
+[Training](#training-the-final-model) · [Evaluation](#evaluation) ·
+[Web platform](#web-platform-work-package-4)
+
+## Final model (T4.6)
+
+T4.6 is the model this repository releases. Model versions continue the
+numbering of the work-package-3 experiments (T3.3, T3.4, …), so T4.1 and T4.6
+here name model versions, not the work-package-4 tasks with the same numbers.
+It reads two inputs:
+
+* the **sequence**, as last-layer residue embeddings of ESM-2 650M
+  (`esm2_t33_650M_UR50D`), which stays frozen and is cached on disk;
+* the chain's **AlphaFold DB model** (v6), found through its UniProt entry with
+  SIFTS: per-residue confidence (pLDDT), Cα–Cα distances and the predicted
+  aligned error (PAE). A chain without a usable model is read as
+  structure-missing, and the model then works from the sequence alone.
+
+```
+        sequence                                 AlphaFold DB model
+           │                                 (pLDDT, Cα distances, PAE)
+  ESM-2 650M, frozen                                     │
+  1280 values per residue                 ┌──────────────┴──────────────┐
+           │                      18 residue features             12 pair maps
+  dilated convolution trunk               │                             │
+  6 blocks, 256 channels                  │                             │
+           │ ◄───────── added ────────────┘                             │
+  8 self-attention layers ◄─────────── per-head attention bias ─────────┤
+           │                                                            │
+     ┌─────┴────────────────┬───────────────────────┐                   │
+ residue head          pair head, rank 64      CATH classifier          │
+ linker / domain /     same-domain logits      C → A → T → H            │
+ boundary                   ▲                  for each domain          │
+     │                      └──── added ──── 2D pair branch, 32 channels┘
+     └──────► decoder ◄─────┘
+              domains, continuous or discontinuous, with their CATH codes
+```
+
+| Part | What it does |
+|---|---|
+| Trunk | six dilated residual convolution blocks (dilations 1 to 32), then eight self-attention layers with a learned relative-position bias, all 256 channels wide |
+| Structure inputs | 18 residue features (pLDDT, a has-structure flag, and insulation profiles of the contact and PAE maps at windows of 8 to 64 residues) are added before attention. 12 pair maps (six Cα-distance and five PAE radial-basis channels, plus validity) bias every attention head and feed a 2D convolutional branch whose output is added to the same-domain logits. All three paths start at zero, so fine-tuning starts exactly from the sequence-only model |
+| Residue head | probability of linker, domain interior or domain boundary for each residue |
+| Pair head | probability that two residues belong to the same domain, from a rank-64 factorisation |
+| Decoder | proposes cuts at boundary peaks and fixed windows, then merges neighbouring and distant blocks while the pair matrix's likelihood improves, which is what lets a domain be discontinuous. Its thresholds are tuned on the validation split and stored in the checkpoint |
+| Classifier | hierarchical C → A → T → H on each domain's pooled features. The path is decoded jointly, and the superfamily (H) is withheld when it is not confident. It is retrained on the frozen network after fine-tuning |
+| Size | 8.8 M trainable parameters; ESM-2's 650 M stay frozen |
+
+Training runs in two stages:
+
+1. **Pretraining** on 988,145 UniRef50 proteins whose domains TED annotates,
+   sequence only (about 9 GPU hours on one A100).
+2. **Fine-tuning** on CATH 4.4 (`dataset_v3`: 48,412 distinct training
+   sequences) with the AlphaFold inputs, about 12 GPU hours. Each training chain
+   has a 15% chance of having its structure hidden, so the sequence-only mode
+   stays trained. Decoder tuning and classifier retraining follow (about 35
+   minutes).
+
+T4.1 is the same model without the AlphaFold inputs. It is kept as the
+sequence-only reference (`configs/finetune_cath.json`).
+
+## Results
+
+Domaino numbers are the mean ± standard deviation over three training seeds.
+The metrics follow the published methods' definitions (`src/domaino/paper_metrics.py`):
+
+* **IoU**: intersection over union between each true domain and its matched
+  predicted domain;
+* **domains correct**: the share of a chain's true domains matched at
+  IoU ≥ 0.8, averaged over chains;
+* **NDO**: normalised domain overlap;
+* **boundary MCC ±20**: Matthews correlation of boundary residues within 20
+  residues of a true boundary, as DeepDom defines it.
+
+### Our benchmark: held-out CATH chains
+
+The test split of `dataset_v3`: 4,650 CATH 4.4 chains, one per distinct
+sequence. None shares 30% or more identity over 50 or more residues with any
+training, validation or pretraining sequence, and the split was never used to
+choose anything.
+
+| Chains | Count | IoU, T4.1 | IoU, T4.6 | Domains correct, T4.1 | Domains correct, T4.6 |
+|---|---|---|---|---|---|
+| all | 4,650 | 0.872 ± 0.002 | 0.879 ± 0.003 | 0.819 ± 0.003 | 0.831 ± 0.004 |
+| single-domain | 3,304 | 0.922 ± 0.001 | 0.924 ± 0.004 | 0.894 ± 0.006 | 0.899 ± 0.006 |
+| multidomain | 1,346 | 0.751 ± 0.005 | 0.768 ± 0.002 | 0.634 ± 0.005 | 0.664 ± 0.004 |
+| with a discontinuous domain | 558 | 0.718 ± 0.007 | 0.736 ± 0.006 | 0.558 ± 0.007 | 0.600 ± 0.003 |
+| deposited after AlphaFold2's training cutoff | 396 | 0.863 ± 0.005 | 0.869 ± 0.006 | 0.815 ± 0.009 | 0.819 ± 0.008 |
+| no usable AlphaFold model | 579 | 0.850 ± 0.002 | 0.850 ± 0.007 | 0.784 ± 0.002 | 0.782 ± 0.010 |
+
+IoU is averaged over true domains with equal weight. The AlphaFold inputs help
+most where boundaries are hardest, on multidomain and discontinuous chains.
+Without an AlphaFold model, T4.6 scores the same as the sequence-only model.
+
+CATH classification is the same for both models. T4.6 classifies the 6,299
+labelled true domains with accuracy 0.913 at C, 0.805 at A, 0.685 at T and
+0.468 at H, where a withheld H counts as wrong; it gives an H label for 57% of
+domains. Full tables:
+[`reports/benchmarks/own_test/test.md`](reports/benchmarks/own_test/test.md).
+
+### Chainsaw CATH1363 benchmark
+
+These are the test chains of Chainsaw's CATH1363 benchmark that are in CATH 4.4.
+Domaino's training and pretraining data hold no sequence related to any of them.
+
+| Method | Input | IoU (length-weighted) | Domains correct | NDO | Boundary MCC ±20 |
+|---|---|---|---|---|---|
+| Chainsaw | experimental structure | 0.880 | 0.787 | 0.896 | 0.641 |
+| Merizo¹ | experimental structure | 0.851 | 0.721 | 0.860 | 0.668 |
+| **Domaino T4.6** | sequence + AlphaFold DB model | 0.827 ± 0.004 | 0.718 ± 0.012 | 0.851 ± 0.007 | 0.546 ± 0.010 |
+| Domaino T4.1 | sequence | 0.819 ± 0.001 | 0.697 ± 0.003 | 0.841 ± 0.004 | 0.503 ± 0.001 |
+| DeepDom | sequence | 0.683 | 0.480 | 0.748 | 0.173 |
+| one domain per chain | — | 0.608 | 0.439 | 0.730 | — |
+
+Chainsaw is scored from its released per-chain predictions; Merizo and DeepDom
+were run with their released code. Every row is scored by the same code, which
+reproduces Chainsaw's published per-chain scores. Domaino and DeepDom are
+scored on 1,355 chains; Chainsaw and Merizo on the 1,357 in Chainsaw's file.
+Chainsaw and Merizo read the solved structure of each test chain, which does not
+exist for a new sequence; Domaino reads the sequence and a predicted structure.
+
+¹ Merizo's training set includes domains from many of these superfamilies. On
+the 203 chains with no superfamily in it, the length-weighted IoU is 0.908 for
+Chainsaw, 0.866 for T4.1, 0.857 for T4.6 and 0.829 for Merizo.
+
+Report with the Chainsaw and Domaino rows:
+[`reports/benchmarks/chainsaw_cath1363.md`](reports/benchmarks/chainsaw_cath1363.md).
+The Merizo and DeepDom runs are not part of this repository.
+
+### Checkpoints
+
+The `v1.0` release on the repository's [Releases page](../../releases) holds:
+
+| File | Contents |
+|---|---|
+| `domaino_t46.pt` | the final T4.6 model: seed 20260405, the best of the three seeds on the validation split, with its tuned decoder and retrained classifier |
+| `domaino_pretrain_ted.pt` | the TED-pretrained network that both fine-tuning configs start from |
+| `SHA256SUMS` | checksums of both files |
+
+## Quick start
+
+```bash
+git clone https://github.com/COMP491-Domaino/Domaino.git
+cd Domaino
+conda env create -f environment.yml      # Python 3.11, PyTorch, fair-esm, MMseqs2
+conda activate domaino
+```
+
+Download `domaino_t46.pt` and `SHA256SUMS` from the release into `checkpoints/`
+(git-ignored) and check them:
+
+```bash
+cd checkpoints && sha256sum -c SHA256SUMS --ignore-missing && cd ..
+```
+
+**Predict from Python.** Run from the repository root. On first use, ESM-2's
+weights (2.5 GB) are downloaded to `$TORCH_HOME`, which defaults to
+`~/.cache/torch`.
+
+```python
+# PYTHONPATH=src python
+from domaino.model.representation import EncoderConfig
+from domaino.service.predict import ModelPredictor, ResolvedOptions
+
+model = ModelPredictor("checkpoints/domaino_t46.pt", EncoderConfig())
+result = model.predict(sequence, ResolvedOptions())   # sequence: a str of amino acids
+for domain in result["domains"]:
+    print(domain["segments"], domain["cath"]["path"])
+```
+
+For human c-Src (UniProt P12931, the *Src kinase* example in the web tool), this
+prints the SH3, SH2 and two kinase-lobe domains. The SH2 domain's superfamily
+is withheld:
+
+```
+[{'start': 82, 'end': 142}] 2.30.30.40
+[{'start': 143, 'end': 257}] 3.30.505
+[{'start': 258, 'end': 344}] 3.30.200.20
+[{'start': 345, 'end': 527}] 1.10.510.10
+```
+
+**Run the web tool with the model**, then open <http://127.0.0.1:8080/>:
+
+```bash
+PYTHONPATH=src python -m domaino.service --static web/app \
+    --checkpoint checkpoints/domaino_t46.pt \
+    --encoder-config configs/finetune_cath_alphafold.json
+```
+
+The service does not yet fetch an AlphaFold model for a submitted sequence, so
+it runs T4.6 in its sequence-only mode. On held-out chains without a structure,
+that mode scores the same as T4.1 (table above). A 536-residue sequence takes
+about 12 seconds on a CPU.
+
+To train your own variant from the released pretraining checkpoint, see
+[Training other configurations](#training-other-configurations).
+
 ## Repository layout
 
 ```
-configs/            versioned build and model configurations
+configs/            dataset, embedding and training configurations
+  pretrain_ted.json               stage 1: pretraining on TED
+  finetune_cath.json              stage 2, sequence only (T4.1)
+  finetune_cath_alphafold.json    stage 2 with AlphaFold inputs (T4.6, released)
 data/
-  raw/              downloaded source releases      (git-ignored)
-  processed/        generated records and embedding caches (git-ignored)
-  manifests/        checksums, splits, audit reports, data cards (tracked)
+  raw/              downloaded source releases                (git-ignored)
+  processed/        records, embedding caches, checkpoints    (git-ignored)
+  manifests/        split lists, audit reports, data cards    (tracked)
+docs/               API contract and user flow (work package 4)
 references/         proposal and background papers
-reports/            baseline and benchmark results  (tracked)
-scripts/            download, verification and Slurm wrappers
+reports/            experiment records and benchmark results  (tracked)
+scripts/            download, verification and Slurm job scripts
 src/domaino/
-  data/             work package 1: the data pipeline
-  model/            work package 2: representation, baselines, model, losses
-  train/            work package 3: protocol, registry, trainer
-  service/          work package 4: the backend inference service
-  metrics.py        segmentation and classification measures
-docs/
-  api/              the versioned API contract (T4.1)
-  wp4/              user flow and wireframes (T4.1)
-web/app/            the demo web tool with the 3-D structure view (T4.3, T4.5)
+  data/             dataset build, leakage cleaning, TED pretraining set, AlphaFold DB inputs
+  model/            ESM-2 embeddings, segmentation network, structure features, decoder, classifier
+  train/            training, decoder tuning, classifier retraining, evaluation, benchmarks
+  service/          the backend inference service
+  metrics.py        Domaino's segmentation and classification measures
+  paper_metrics.py  the published methods' measures, reproduced
+web/app/            the web tool with the 3-D structure view
 web/mock/           the mocked interface (T4.1)
 tests/              unit tests
+environment.yml     the conda environment
 ```
 
 Everything under `data/manifests/` is deliberately tracked in git: the split id
@@ -47,13 +251,13 @@ disk** and **a few hours**, almost all of it download time.
 
 ### Step 0 -- prerequisites
 
-The pipeline is pure Python standard library: no `pip install` needed, any
-**Python 3.9+** works. The cluster's default `python3` is 3.6 and too old, so
-make an environment once and keep its path handy:
+The data pipeline is pure Python standard library, so any **Python 3.9+**
+runs it. The cluster's default `python3` is 3.6 and too old. Make the project
+environment once (it also has what the model needs) and keep its path handy:
 
 ```bash
 module load anaconda3/2025.06
-conda create -y -n domaino python=3.11
+conda env create -f environment.yml
 ```
 
 Everything below assumes `PYTHON=~/.conda/envs/domaino/bin/python`. On this
@@ -158,7 +362,7 @@ A correct build reproduces these numbers exactly:
 | benchmark_chainsaw / benchmark_cathe2 | 2,333 / 5,984 |
 | excluded (homologous / no_cluster / unusable) | 117,877 / 85,697 / 36,824 |
 | leakage audit | clean |
-| tests | 84 passing |
+| tests | all passing |
 
 If the CATHe2 archive was not downloaded, `benchmark_cathe2` is 0, the audit
 report says the exclusion is INACTIVE, and the training set is larger
@@ -175,18 +379,305 @@ report says the exclusion is INACTIVE, and the training set is larger
 | Chainsaw CATH1363 | segmentation benchmark hold-out | exact train/validation/test chain lists | pinned to an upstream commit |
 | CATHe2 | classification benchmark hold-out | test-domain identifiers | only the 36.8 GB Zenodo archive carries the identifiers |
 
+
+## Datasets
+
+### dataset_v1 and dataset_v2
+
+`dataset_v1` reserves both benchmarks. `dataset_v2` differs in exactly one
+way: it does not reserve the CATHe2 classification benchmark or its S35
+homologues.
+
+| | dataset_v1 | dataset_v2 |
+|---|---|---|
+| train | 196,203 | **262,991** |
+| validation / test | 24,525 / 24,526 | 32,874 / 32,874 |
+| `benchmark_chainsaw` | 2,333 | 2,333 |
+| `benchmark_cathe2` | 5,984 | — not reserved |
+| excluded as benchmark homologues | 117,877 | 40,192 |
+| CHAINSAW segmentation benchmark | valid | valid |
+| CATHe2 classification benchmark | valid | **not usable** |
+
+Reserving CATHe2 costs 78,545 training chains — a quarter of the training set
+— because its test domains are spread across CATH's superfamilies. `dataset_v2`
+declines to pay that, which is the right trade for a segmentation-first model
+and the wrong one for a classification claim. Both exist, so neither claim has
+to be given up: the `dataset_v1` models remain the ones any CATHe2 number
+rests on.
+
+The Chainsaw reservation is **not** configurable. It and its 1-hop homologues
+are held out of both datasets, which is what keeps `reports/benchmarks/`
+comparable across them, and the holdout is asserted rather than assumed — zero
+of the 1,363 CATH1363 chains appear in either dataset's train, validation or
+test lists.
+
+Two things `dataset_v2` does **not** do:
+
+* It does not recover the 85,697 chains that have boundaries but no classified
+  domain. Those have no S35 cluster, so their homology to the Chainsaw
+  benchmark cannot be established; training on them would put the
+  *segmentation* benchmark at risk rather than just the classification one.
+  Recovering them needs an MMseqs2 clustering pass first.
+* It does not make `val_mean_iou` comparable to `dataset_v1`'s. The re-split
+  moved 16,379 chains out of train and brought 83,167 in, so the two
+  validation sets are different sets of chains. Compare the two datasets'
+  models on the benchmark, never on their validation scores.
+
+Building it re-runs only the split stage, over the same records:
+
+```bash
+CONFIG=configs/dataset_v2.json PYTHON=~/.conda/envs/domaino/bin/python \
+  sbatch scripts/build_dataset.slurm splits,report
+```
+
+### dataset_v3: homology-clean splits (used by the final model)
+
+Keeping CATH S35 clusters apart does not make the partitions free of
+relatives: 46% of the scored Chainsaw chains had a `dataset_v2` training
+sequence at 30% or more identity over 50 or more residues.
+`domaino.data.clean_splits` rebuilds the split lists from MMseqs2 searches run
+in both directions. Two sequences are *related* when they are identical or
+align at that level.
+
+| Split | dataset_v2 | dataset_v3 | Rule |
+|---|---|---|---|
+| train | 262,991 chains (57,773 sequences) | 216,564 chains (48,412 sequences) | no sequence related to a benchmark sequence |
+| validation | 32,874 chains | 5,438 | one chain per sequence, related to no training or benchmark sequence |
+| test | 32,874 chains | 4,650 | as validation, and related to no validation sequence |
+| benchmark_chainsaw | 2,333 chains | 2,333 | unchanged |
+
+`dataset_v3` reuses `dataset_v2`'s records and embedding cache; only the split
+lists in `data/manifests/dataset_v3/` differ. Its `test_post_af2.txt` lists the
+396 test chains deposited after AlphaFold2's training cutoff (30 April 2018;
+`domaino.data.time_split`). For these chains, an AlphaFold model cannot be a
+memorised copy of the solved structure.
+
+### TED pretraining set
+
+TED v5 splits every AlphaFold DB model into domains by the consensus of three
+structure-based methods. `domaino.data.ted_pretrain` builds the selection:
+
+1. take TED chains whose sequence is a UniRef50 representative (UniProt
+   2026_04), with every domain high-consensus and pLDDT ≥ 80;
+2. sample 1,000,000 of them: 30% holding a discontinuous domain, 25% other
+   multidomain and 45% single-domain;
+3. drop every chain related to a CATH evaluation sequence (`ted_pretrain_v2`).
+
+`domaino.data.clean_ted` then repeats the leakage search against `dataset_v3`'s
+evaluation splits, in both directions and with a larger candidate limit. That
+leaves 988,145 training and 4,969 validation chains
+(`data/manifests/ted_pretrain_v3/`).
+
+### AlphaFold inputs
+
+`domaino.data.afdb` maps every chain to its UniProt entry and residue range with
+SIFTS. It downloads the AlphaFold DB v6 model and PAE of each entry once and
+cuts them down to the chain. A residue gets structure only where SIFTS maps it
+and the model's residue matches the chain's. Pairs spanning two UniProt entries
+(chimeric constructs) are marked missing. 74.7% of training chains and about
+88% of validation and test chains have a usable model.
+
+## Training the final model
+
+The steps below rebuild T4.6 from the raw data. They run as Slurm jobs on the
+Koç University HPC cluster (CPU partition `kutem`, A100 partition
+`kutem_gpu`); on another cluster, change the `#SBATCH` lines of the scripts in
+`scripts/`. Set these once per shell:
+
+```bash
+export PYTHON=~/.conda/envs/domaino/bin/python   # the environment from environment.yml
+export MMSEQS=~/.conda/envs/domaino/bin/mmseqs
+export TORCH_HOME=/path/to/torch_cache            # holds, or will hold, the ESM-2 weights
+CPU="sbatch -p kutem -A kutem -c 32 --mem=96G -t 12:00:00 -o logs/%x-%j.out"
+mkdir -p logs
+```
+
+Compute nodes here have slow or no outbound internet, so download on the login
+node. That includes ESM-2's weights, which one load fills into `TORCH_HOME`:
+
+```bash
+$PYTHON -c "import esm; esm.pretrained.esm2_t33_650M_UR50D()"
+```
+
+**1. Raw data.** Run Steps 0 to 3 of
+[Reproducing the dataset from scratch](#reproducing-the-dataset-from-scratch),
+then build `dataset_v2`'s splits as described under [Datasets](#datasets). Three
+more sources are needed:
+
+```bash
+mkdir -p data/raw/uniprot/2026_04 data/raw/sifts data/raw/pdb_index
+curl -L -o data/raw/uniprot/2026_04/uniref50.fasta.gz \
+    https://ftp.uniprot.org/pub/databases/uniprot/uniref/uniref50/uniref50.fasta.gz
+curl -L -o data/raw/sifts/pdb_chain_uniprot.tsv.gz \
+    https://ftp.ebi.ac.uk/pub/databases/msd/sifts/flatfiles/tsv/pdb_chain_uniprot.tsv.gz
+curl -L -o data/raw/pdb_index/entries.idx \
+    https://files.wwpdb.org/pub/pdb/derived_data/index/entries.idx
+```
+
+The UniRef50 link serves the current release. The released model used 2026_04,
+so a later release selects a slightly different TED set.
+
+**2. Clean splits and the TED pretraining set.** This step rewrites the split
+lists tracked under `data/manifests/` (`dataset_v3`, `ted_pretrain_v3`).
+`git diff --stat data/manifests` then shows whether they differ from the lists
+the released model was trained on.
+
+```bash
+$CPU -J clean-splits --wrap "PYTHONPATH=src $PYTHON -m domaino.data.clean_splits --mmseqs $MMSEQS --threads 32"
+PYTHONPATH=src $PYTHON -m domaino.data.time_split                  # test_post_af2.txt
+
+$CPU -J ted-index --wrap "PYTHONPATH=src $PYTHON -m domaino.data.ted_pretrain uniref-index candidates"
+sbatch scripts/ted_pretrain_select.slurm                           # writes ted_pretrain_v2
+$CPU -J clean-ted --wrap "PYTHONPATH=src $PYTHON -m domaino.data.clean_ted --mmseqs $MMSEQS --threads 32 \
+    --ted-records data/processed/ted_pretrain_v2/chains.ted.jsonl.gz \
+    --ted-manifest data/manifests/ted_pretrain_v2 --out data/manifests/ted_pretrain_v3"
+```
+
+**3. ESM-2 embeddings** (GPU). Training uses one chain per distinct sequence,
+so only those are embedded.
+
+```bash
+CONFIG=configs/finetune_cath.json EXTRA=--unique-sequences sbatch scripts/embed_split.slurm train
+for split in validation test benchmark_chainsaw; do
+    CONFIG=configs/finetune_cath.json sbatch scripts/embed_split.slurm "$split"
+done
+sbatch scripts/ted_pretrain_embed.slurm
+```
+
+**4. AlphaFold inputs.** The download fetches one model and one PAE file per
+UniProt entry. It slows down whenever EBI's server answers "too many requests",
+skips files it already has, and so resumes if restarted. Like Step 1 of the
+dataset build, it runs on the login node, detached with `setsid`.
+
+```bash
+PYTHONPATH=src $PYTHON -m domaino.data.afdb map                    # seconds
+setsid bash -c "PYTHONPATH=src $PYTHON -m domaino.data.afdb download > logs/afdb-download.log 2>&1" &
+for split in train validation test benchmark_chainsaw; do
+    sbatch scripts/afdb.slurm features --split "$split"
+done
+```
+
+**5. Pretrain, fine-tune, finish.**
+
+```bash
+# Pretrain on TED (about 9 GPU hours)
+CONFIG=configs/pretrain_ted.json sbatch scripts/train.slurm
+
+# Fine-tune on CATH with AlphaFold inputs, one job per seed (about 12 GPU hours each)
+for seed in 20260404 20260405 20260406; do
+    CONFIG=configs/finetune_cath_alphafold.json SEED=$seed \
+    INIT=data/processed/ted_pretrain_v3/checkpoints_t41/<pretraining-run-id>-best.pt \
+    sbatch scripts/train.slurm
+done
+
+# Tune the decoder and retrain the classifier (about 35 minutes per run)
+CONFIG=configs/finetune_cath_alphafold.json \
+CHECKPOINT=data/processed/dataset_v3/checkpoints_t46/<run-id>-best.pt \
+sbatch scripts/finish_checkpoint.slurm
+```
+
+Each run writes its checkpoints to the config's `checkpoint_dir`. It also
+writes a record to the config's `registry_dir` (`reports/experiments_t46/` for
+T4.6), holding the run id, config, seed, git revision, per-epoch history and
+final metrics. To skip pretraining, pass the released checkpoint instead:
+`INIT=checkpoints/domaino_pretrain_ted.pt`.
+
+**6. Evaluate.** Run [both benchmarks](#evaluation) on the finished
+`-best-clf-tuned.pt` checkpoints:
+
+```bash
+GPU="sbatch -p kutem_gpu -A kutem --gres=gpu:1 -c 4 --mem=64G -t 02:00:00 -o logs/%x-%j.out"
+$GPU -J own-test --wrap "PYTHONPATH=src $PYTHON -m domaino.train.evaluate_split \
+    --config configs/finetune_cath_alphafold.json --split test --subset test_post_af2 \
+    --checkpoint data/processed/dataset_v3/checkpoints_t46/<run-id>-best-clf-tuned.pt \
+    --out reports/benchmarks/own_test"
+
+CONFIG=configs/finetune_cath_alphafold.json \
+CHECKPOINTS="data/processed/dataset_v3/checkpoints_t46/<run-id>-best-clf-tuned.pt" \
+sbatch scripts/run_benchmark.slurm
+```
+
+Repeat `--checkpoint` to score several seeds at once; the report then gives the
+mean ± standard deviation over them.
+
+## Training other configurations
+
+Every field of `TrainConfig` (`src/domaino/train/trainer.py`) can be set in a
+config's `training` block, or for one run with `--set FIELD=VALUE`. The flag can
+be repeated, and the value is read as JSON. The run record stores the resulting
+config. The run id is a hash of that config, so two settings never overwrite
+each other. Through `scripts/train.slurm`:
+
+```bash
+CONFIG=configs/finetune_cath_alphafold.json INIT=checkpoints/domaino_pretrain_ted.pt \
+NAME=dropout30-lr1e-4 WANDB_PROJECT=domaino \
+EXTRA="--set structure_dropout=0.3 --set learning_rate=0.0001" \
+sbatch scripts/train.slurm
+```
+
+| Field | Released value | What it controls |
+|---|---|---|
+| `learning_rate`, `lr_schedule`, `epochs` | 3e-4, `cosine`, 15 | optimiser schedule; `plateau` halves the rate when validation stalls |
+| `early_stopping_patience` | 8 | epochs without a validation gain before the run stops |
+| `max_tokens` | 24,000 | residues per batch |
+| `hidden_dim`, `attention_layers`, `attention_heads` | 256, 8, 8 | network size; must match the checkpoint given as `INIT` |
+| `multidomain_weight`, `discontinuous_weight` | 2.0, 3.0 | how often multidomain and discontinuous chains are drawn |
+| `pair_sampling`, `pairs_per_residue`, `hard_pair_fraction` | `structured`, 16, 0.25 | which residue pairs supervise the pair head |
+| `boundary_weight`, `pairwise_weight`, `classifier_weight` | 0.5, 1.0, 1.0 | loss weights |
+| `residue_class_weighting` | `sqrt_inverse` | class weights of linker, domain and boundary |
+| `structure_inputs` | true | read the AlphaFold inputs; false gives the sequence-only T4.1 |
+| `structure_channels`, `structure_attention_bias` | 32, true | width of the 2D pair branch (0 removes it) and the per-head attention bias |
+| `structure_dropout` | 0.15 | share of training chains whose structure is hidden |
+| `max_pair_pixels` | 8,000,000 | residue pairs per batch for the 2D branch; lower it if memory runs out |
+| `unique_sequences` | true | train on one chain per distinct sequence |
+
+A different network size means pretraining again, because the pretrained
+weights must fit the network exactly. To train on other data, point `records`,
+`manifest_dir` and `embeddings_root` at another build. `registry_dir`,
+`checkpoint_dir` and `run_prefix` decide where results go. Give each new
+configuration its own registry so that its records stay apart from the released
+runs. `--wandb` (or `WANDB_PROJECT`) logs losses and per-group validation
+metrics to Weights & Biases; only metrics and settings are sent, never
+sequences.
+
+## Evaluation
+
+Both benchmarks are run once, on models chosen on the validation split.
+Decoder thresholds, the classifier's stopping epoch and the released seed were
+all chosen on validation data.
+
+**Our benchmark** (`domaino.train.evaluate_split`) scores the `dataset_v3` test
+split described above, using the same boundary metrics as the Chainsaw
+benchmark. It also scores the CATH code of every labelled true domain, and
+reports subsets: the chains deposited after AlphaFold2's training cutoff, and,
+for a model that reads structure, the chains with and without a usable
+AlphaFold model.
+
+**Chainsaw CATH1363** (`domaino.train.run_benchmark`,
+`scripts/run_benchmark.slurm`) scores Chainsaw's 1,363-chain test set: 1,355
+chains are in CATH 4.4, and the other 8 PDB entries are obsolete. Chainsaw
+publishes per-chain predictions and per-chain scores. `domaino.paper_metrics`
+reproduces those scores, so every method is measured with the published
+definitions. The report states two further points:
+
+* Chainsaw's `true_chopping` column is wrong for 257 chains, so the truth is
+  read from the file's named columns.
+* The two ground truths index different coordinates: observed structure
+  residues for Chainsaw, SEQRES for Domaino. Each method is therefore scored
+  against its own. They agree on the domain count for 86.5% of chains.
+
 ## Sequence representation and baselines (work package 2)
 
 ### ESM-2 residue embeddings (T2.2)
 
 A frozen ESM-2 encoder turns a sequence into one contextual vector per
-residue, which is the only input the model is allowed. Weights are read from
+residue, the model's only input until T4.6 added AlphaFold structure. Weights are read from
 the `torch_home` cache named in `configs/representation_v1.json`, so compute
 nodes need no internet.
 
 ```bash
-PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/embed_split.slurm train
-PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/embed_split.slurm validation 4000
+PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/embed_split.slurm train
+PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/embed_split.slurm validation 4000
 ```
 
 Caching is optional -- a run can embed on the fly -- but the encoder is frozen,
@@ -215,7 +706,7 @@ on incoherent inputs.
 ### Minimum reference baselines (T2.1)
 
 ```bash
-PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/run_baselines.slurm
+PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/run_baselines.slurm
 ```
 
 Writes `reports/baselines_v1/baseline_results.{md,json}` (deliverable D2.1).
@@ -293,8 +784,8 @@ Both candidates read the same `trunk.ResidueTrunk`, so comparing them compares
 the heads and nothing else. Run either:
 
 ```bash
-ARCH=pairwise PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/smoke_segmentation.slurm 24 300
-ARCH=query    PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/smoke_segmentation.slurm 24 300
+ARCH=pairwise PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/smoke_segmentation.slurm 24 300
+ARCH=query    PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/smoke_segmentation.slurm 24 300
 ```
 
 ### Domain assignment from network outputs (T2.4)
@@ -326,7 +817,7 @@ always returns at least one domain, because every CATH chain has one.
 Run the whole path on real chains:
 
 ```bash
-PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/smoke_segmentation.slurm 24 300
+PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/smoke_segmentation.slurm 24 300
 ```
 
 ### Hierarchical CATH classifier (T2.5)
@@ -384,55 +875,7 @@ require it:
 
 ```bash
 ARCH=pairwise EXTRA=--source-aware \
-  PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/train_t32.slurm
-```
-
-## Two datasets, and why
-
-`dataset_v1` reserves both benchmarks. `dataset_v2` differs in exactly one
-way: it does not reserve the CATHe2 classification benchmark or its S35
-homologues.
-
-| | dataset_v1 | dataset_v2 |
-|---|---|---|
-| train | 196,203 | **262,991** |
-| validation / test | 24,525 / 24,526 | 32,874 / 32,874 |
-| `benchmark_chainsaw` | 2,333 | 2,333 |
-| `benchmark_cathe2` | 5,984 | — not reserved |
-| excluded as benchmark homologues | 117,877 | 40,192 |
-| CHAINSAW segmentation benchmark | valid | valid |
-| CATHe2 classification benchmark | valid | **not usable** |
-
-Reserving CATHe2 costs 78,545 training chains — a quarter of the training set
-— because its test domains are spread across CATH's superfamilies. `dataset_v2`
-declines to pay that, which is the right trade for a segmentation-first model
-and the wrong one for a classification claim. Both exist, so neither claim has
-to be given up: the `dataset_v1` models remain the ones any CATHe2 number
-rests on.
-
-The Chainsaw reservation is **not** configurable. It and its 1-hop homologues
-are held out of both datasets, which is what keeps `reports/benchmarks/`
-comparable across them, and the holdout is asserted rather than assumed — zero
-of the 1,363 CATH1363 chains appear in either dataset's train, validation or
-test lists.
-
-Two things `dataset_v2` does **not** do:
-
-* It does not recover the 85,697 chains that have boundaries but no classified
-  domain. Those have no S35 cluster, so their homology to the Chainsaw
-  benchmark cannot be established; training on them would put the
-  *segmentation* benchmark at risk rather than just the classification one.
-  Recovering them needs an MMseqs2 clustering pass first.
-* It does not make `val_mean_iou` comparable to `dataset_v1`'s. The re-split
-  moved 16,379 chains out of train and brought 83,167 in, so the two
-  validation sets are different sets of chains. Compare the two datasets'
-  models on the benchmark, never on their validation scores.
-
-Building it re-runs only the split stage, over the same records:
-
-```bash
-CONFIG=configs/dataset_v2.json PYTHON=~/.conda/envs/ted/bin/python \
-  sbatch scripts/build_dataset.slurm splits,report
+  PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/train_t32.slurm
 ```
 
 ## Training the complete models (work package 3)
@@ -456,14 +899,14 @@ budget, and a run refuses to start once it is exhausted.
 
 ```bash
 # both candidate architectures on dataset_v1, under identical conditions
-ARCH=pairwise PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/train_t32.slurm
-ARCH=query    PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/train_t32.slurm
+ARCH=pairwise PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/train_t32.slurm
+ARCH=query    PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/train_t32.slurm
 
 # a few minutes on a small subset, to check the whole path runs
-ARCH=pairwise SMOKE=1 PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/train_t32.slurm
+ARCH=pairwise SMOKE=1 PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/train_t32.slurm
 
 # the winning architecture on all the data dataset_v2 makes available
-ARCH=pairwise PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/train_t32_v2.slurm
+ARCH=pairwise PYTHON=~/.conda/envs/domaino/bin/python sbatch scripts/train_t32_v2.slurm
 ```
 
 A run records its own `dataset_version` from its config, so the registry
@@ -484,40 +927,35 @@ distinguishable from a classification error.
 Requires the embedding caches from T2.2 — a run refuses to start without them
 rather than embedding on the fly at unpredictable speed.
 
-### Benchmark evaluation (T3.7)
+### From the first model to T4.6 (T3.3 to T4.6)
 
-```bash
-# the benchmark chains need their own embedding cache first (~30 s)
-PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/embed_split.slurm benchmark_chainsaw
-PYTHON=~/.conda/envs/ted/bin/python sbatch scripts/run_benchmark.slurm
-```
+Each change was compared with the model before it on the validation split, and
+kept only if it helped.
 
-Writes [`reports/benchmarks/chainsaw_cath1363.md`](reports/benchmarks/chainsaw_cath1363.md).
-With no `CHECKPOINTS` the runner takes the best **full** run per architecture
-from the experiment registry, skipping smoke runs — a two-minute smoke
-checkpoint sitting in a benchmark report next to real ones is a number
-somebody would quote.
+| Step | Change | Why |
+|---|---|---|
+| T3.3 | pretraining on TED, then fine-tuning on CATH | far more labelled proteins than CATH alone |
+| T3.4, T3.5 | likelihood decoder; pair sampling that seeks different-domain pairs; weighted boundary class; one chain per distinct sequence; multidomain chains drawn twice as often; decoder thresholds tuned on validation | the T3.2 model under-split multidomain chains: 1,841 predicted domains against 2,387 true ones on Chainsaw's set |
+| T3.8 | four self-attention layers; pair sampling across the segments of a discontinuous domain; decoding that can join distant blocks | domains interrupted by an inserted domain |
+| T4.0 | eight attention layers; TED set v2 (1,000,000 chains, 30% discontinuous) | more capacity and more discontinuous examples |
+| T4.1 | `dataset_v3` and `ted_pretrain_v3`: no training or pretraining sequence related to an evaluation sequence | 46% of the Chainsaw chains had a training relative before |
+| T4.6 | AlphaFold DB inputs | structure separates domains that sequence leaves ambiguous |
 
-Chainsaw's repository publishes its per-chain predictions *and* its per-chain
-metric values on CATH1363, which makes a careful comparison possible and
-revealed a trap. Their published `iou` column **cannot be reproduced** from
-their own choppings by a residue-level domain IoU: recomputing it with our
-code gives 0.853 where they report 0.881, and the disagreements concentrate in
-chains where a predicted domain covers residues their ground truth leaves
-unassigned, so their IoU is the more forgiving definition. The metric details
-are in Supplementary Material we do not have.
+These were tried and dropped because they did not improve validation scores.
+Their code is no longer in the repository.
 
-So the report scores **their predictions with our code** and compares Domaino
-against that row, with their published figure shown separately. Quoting
-Domaino's number against their published one would move the comparison by
-about three IoU points for reasons that have nothing to do with either model.
+* ESM-2's own contact predictions as input (T3.6);
+* attention biased by the model's own same-domain guesses (T3.9);
+* a domain-count head (T4.3);
+* ESM-2 middle layers (T4.4);
+* fine-tuning ESM-2's top layers (T4.5).
 
-Two further things the report states rather than hides: Chainsaw reads 3D
-structure while Domaino reads sequence alone, and the two ground truths index
-different coordinate spaces (observed structure residues versus SEQRES), so
-each method is scored against its own. `ground_truth_agreement` measures how
-far apart they are — they agree on the domain count for 86.5% of chains, with
-a mean domain-size-distribution distance of 0.012.
+T4.2 evaluated a stricter protocol: Chainsaw's superfamily-level split rule on
+top of the identity rule. The released model uses the 30% identity rule alone.
+
+The run records of T4.1 and T4.6 are in `reports/experiments_t41/` and
+`reports/experiments_t46/`. Each record holds the full config, so every run can
+be repeated.
 
 ## Web platform (work package 4)
 
@@ -537,12 +975,12 @@ drift between the two fails a test instead of reaching a browser.
 
 ```bash
 # mocked predictions, with the interface, at http://127.0.0.1:8080/
-PYTHONPATH=src ~/.conda/envs/ted/bin/python -m domaino.service --static web/mock
+PYTHONPATH=src ~/.conda/envs/domaino/bin/python -m domaino.service --static web/mock
 
-# a trained model from WP3
-PYTHONPATH=src ~/.conda/envs/ted/bin/python -m domaino.service \
-    --checkpoint data/processed/dataset_v1/checkpoints/<run-id>-best.pt \
-    --encoder-config configs/representation_v1.json \
+# the released model (see Quick start)
+PYTHONPATH=src ~/.conda/envs/domaino/bin/python -m domaino.service \
+    --checkpoint checkpoints/domaino_t46.pt \
+    --encoder-config configs/finetune_cath_alphafold.json \
     --static web/mock
 ```
 
@@ -570,8 +1008,8 @@ is bounded, and `DELETE` forgets a job immediately.
 > the domains and CATH labels are **simulated** to exercise the interface
 > (the page says so in a banner), and the 3-D structure is only available for
 > sequences that are in AlphaFold DB. Similar known domains and functional
-> evidence (T4.4), local structure prediction, exports beyond JSON/PDB and
-> deployment (T4.6) are not built yet.
+> evidence (task T4.4), local structure prediction, exports beyond JSON/PDB and
+> deployment (task T4.6) are not built yet.
 
 **Run it.** Use the environment from Step 0, plus `jsonschema` once:
 
@@ -590,7 +1028,7 @@ Ctrl+C. Useful options:
 | Option | Effect |
 |---|---|
 | `--port 8081` | another port, if 8080 is taken |
-| `--checkpoint data/processed/dataset_v1/checkpoints/<run-id>-best.pt --encoder-config configs/representation_v1.json` | real predictions from a WP3 model instead of simulated ones (needs `torch` and `fair-esm` in the environment) |
+| `--checkpoint checkpoints/domaino_t46.pt --encoder-config configs/finetune_cath_alphafold.json` | real predictions from the released model instead of simulated ones |
 | `--no-structure-lookup` | never contact UniProt or AlphaFold DB, e.g. on a node without internet |
 
 **Use it.**
@@ -614,8 +1052,8 @@ Ctrl+C. Useful options:
    * **Export JSON** saves the prediction; **Download structure** saves the
      PDB file that was shown.
 
-**Where the structure comes from.** It is for display only and never an input
-to Domaino. With `options.include_structure` the service looks it up beside
+**Where the structure comes from.** It is for display only: the service does
+not pass it to the model, which runs in its sequence-only mode here. With `options.include_structure` the service looks it up beside
 the prediction, so the domain result never waits for it or depends on it.
 The sequence's CRC64 checksum is matched to UniProt entries (reviewed ones
 first), and the AlphaFold DB model of a matching entry is used only if the
@@ -630,6 +1068,7 @@ step of T4.5.
 `web/app/` is plain HTML, CSS and JavaScript with no build step, served by the
 service; the 3-D viewer is 3Dmol.js from cdnjs, so the browser needs internet
 access. `web/mock/` is the earlier T4.1 interface, kept as that deliverable.
+
 
 ## How the data is represented
 

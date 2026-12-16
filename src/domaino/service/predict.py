@@ -425,15 +425,19 @@ class ModelPredictor:
         if progress:
             progress("segmenting", "predicting domain boundaries")
         with torch.no_grad():
+            # A model trained with AlphaFold input runs here in its
+            # sequence-only mode: the service does not fetch structures yet.
             out = self.segmentation(features.float(), mask=mask)
             if self.architecture == "pairwise":
                 residue = torch.softmax(out["residue_logits"][0].float(), dim=-1)
                 pair = torch.sigmoid(
-                    self.segmentation.pair_head(out["features"][:, :length])[0].float()
+                    self.segmentation.pair_matrix(out, 0, length).float()
                 )
-                decoded = dec.DomainDecoder().decode(
-                    residue.cpu().numpy(), pair.cpu().numpy()
+                # The checkpoint's own decoder settings, when it carries them.
+                decoder = dec.DomainDecoder(
+                    dec.DecoderConfig(**dict(self.config.get("decoder") or {}))
                 )
+                decoded = decoder.decode(residue.cpu().numpy(), pair.cpu().numpy())
                 domains = [list(d) for d in decoded.domains]
                 confidences = self._pairwise_confidence(domains, pair.cpu())
                 tracks = (

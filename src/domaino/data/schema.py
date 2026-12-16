@@ -342,6 +342,31 @@ def sequence_md5(sequence: str) -> str:
     return hashlib.md5(sequence.strip().upper().encode("ascii")).hexdigest()
 
 
+def first_per_sequence(records: Iterable[ChainRecord]) -> List[ChainRecord]:
+    """One record per distinct sequence: the first one met, in input order.
+
+    CATH chops every PDB chain it classifies, so a much-studied protein
+    appears once per deposited structure: dataset_v2's 262,991 training chains
+    hold 57,773 distinct sequences. Training on every copy weights proteins by
+    how often they were crystallised; keeping one representative weights them
+    equally, which is what a sequence-only model should learn from. Input
+    order makes the choice deterministic, and the embedding cache and the
+    trainer both use this function so they agree on which chain represents a
+    sequence.
+    """
+    seen = set()
+    kept: List[ChainRecord] = []
+    for record in records:
+        key = record.sequence_md5 or (
+            sequence_md5(record.sequence) if record.sequence else None
+        )
+        if key is None or key in seen:
+            continue
+        seen.add(key)
+        kept.append(record)
+    return kept
+
+
 def write_jsonl(path: str, records: Iterable[ChainRecord]) -> int:
     """Write records as JSON lines, returning how many were written."""
     import gzip

@@ -66,7 +66,9 @@ class EmbeddingWriter:
     def _open_shard(self):
         if self._handle is None:
             path = os.path.join(self.root, SHARD_TEMPLATE.format(self._shard_index))
-            self._handle = open(path, "ab")
+            # Each shard is opened once, so it starts empty: appending would
+            # put the new rows after a cancelled run's and shift every offset.
+            self._handle = open(path, "wb")
         return self._handle
 
     def _rotate(self) -> None:

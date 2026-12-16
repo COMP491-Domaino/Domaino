@@ -8,18 +8,17 @@ metric code and put both models on one definition.
 
 Why that matters
 ----------------
-Running their published scoring is not an option -- the paper puts the metric
-definitions in Supplementary Material we do not have -- and their `iou` column
-does not match a residue-level domain IoU. Recomputing their column from their
-own choppings with our code gives 0.852 where they report 0.881, and the
-disagreements are concentrated in chains where a predicted domain covers
-residues their ground truth leaves unassigned. So their IoU is more forgiving
-than ours about unassigned residues.
+Their `iou` is a domain-length-weighted mean, not the equal-weight mean of
+`metrics`, and it reproduces exactly from the file (`paper_metrics`). An earlier
+version of this module found a much larger gap because it read the truth from
+the `true_chopping` column, which disagrees with the named domain columns
+(`true_dbounds` with `true_dnames`) for 257 of the 1,357 scored chains: it drops
+domains, merges others and mislabels segments. The named columns are the truth
+their own scores are computed from, so they are what is read here.
 
-Two numbers are therefore reported for Chainsaw: the one they published, and
-the one our code gives for the same predictions. Domaino is compared against
-the second. Comparing against the first would flatter or punish us by an
-amount that has nothing to do with the model.
+Two numbers are reported for Chainsaw: the one they published, and the one our
+code gives for the same predictions. Both methods are also scored with the
+definitions the papers report, so those figures can be put side by side.
 
 What is **not** controlled
 --------------------------
@@ -44,7 +43,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from .. import metrics
+from .. import metrics, paper_metrics
 from ..data.benchmarks import load_chainsaw_splits
 
 Intervals = List[Tuple[int, int]]
@@ -86,6 +85,33 @@ def parse_chopping(chopping: str, offset: int = 0) -> List[Intervals]:
         if segments:
             domains.append(sorted(segments))
     return domains
+
+
+def named_domains(bounds: str, names: str, offset: int = 0) -> List[Intervals]:
+    """Domains from a `*_dbounds` column and its matching `*_dnames` column.
+
+    Each bound is one segment and the name beside it says which domain it
+    belongs to, so a discontinuous domain repeats its name. Returns an empty
+    list when either column is empty.
+    """
+    domains: Dict[str, Intervals] = {}
+    for bound, name in zip((bounds or "").split(DOMAIN_SEP), (names or "").split(DOMAIN_SEP)):
+        bound = bound.strip()
+        if not bound:
+            continue
+        start, _, end = bound.partition("-")
+        domains.setdefault(name, []).append((int(start) + offset, int(end or start) + offset))
+    return [sorted(segments) for segments in domains.values()]
+
+
+def chainsaw_domains(row: Dict[str, Any], side: str, offset: int = 1) -> List[Intervals]:
+    """One side ("true" or "pred") of a Chainsaw CSV row, from its named columns.
+
+    Falls back to the chopping column only when the named ones are missing;
+    `true_chopping` is not trustworthy (see the module docstring).
+    """
+    domains = named_domains(row.get(f"{side}_dbounds", ""), row.get(f"{side}_dnames", ""), offset)
+    return domains or parse_chopping(row.get(f"{side}_chopping", ""), offset)
 
 
 @dataclass
@@ -171,7 +197,50 @@ def score_rows(rows: Sequence[BenchmarkRow]) -> Dict[str, Any]:
         round(statistics.mean(per_chain), 4) if per_chain else None
     )
     scores["chains_with_no_prediction"] = sum(1 for r in rows if not r.predicted)
+    # The metrics the published methods report (see paper_metrics).
+    scores["paper_metrics"] = paper_metrics.score_chains(
+        [(r.predicted, r.truth, r.length) for r in rows]
+    )
     return scores
+
+
+def label_accuracy(
+    truth: Sequence[Sequence[Intervals]],
+    true_codes: Sequence[Sequence[str]],
+    predicted: Sequence[Sequence[Intervals]],
+    predicted_codes: Sequence[Sequence[str]],
+    min_iou: float = 0.8,
+) -> Dict[str, Any]:
+    """End-to-end CATH labelling: boundaries and labels judged together.
+
+    A labelled true domain counts as right at a level when a predicted domain
+    is matched to it (greedy one-to-one, as everywhere) at IoU >= `min_iou`
+    and the predicted code agrees with the true one at that level. A missed
+    domain, a poor match, an abstention or a wrong code are all wrong, so a
+    method that predicts nothing for a chain scores zero on its domains.
+    Codes are dotted CATH codes; a shorter predicted code (an abstention at H)
+    is wrong at the levels it does not reach.
+    """
+    levels = ("C", "A", "T", "H")
+    hits = {level: 0 for level in levels}
+    total = 0
+    for t_domains, t_codes, p_domains, p_codes in zip(truth, true_codes, predicted, predicted_codes):
+        matched = {ti: (pi, score) for pi, ti, score in metrics.match_domains(p_domains, t_domains)}
+        for ti, code in enumerate(t_codes):
+            fields = (code or "").split(".")
+            if len(fields) < 4:
+                continue                      # judged only on fully labelled domains
+            total += 1
+            if ti not in matched or matched[ti][1] < min_iou:
+                continue
+            guess = (p_codes[matched[ti][0]] or "").split(".")
+            for depth, level in enumerate(levels, 1):
+                if len(guess) >= depth and guess[:depth] == fields[:depth]:
+                    hits[level] += 1
+    out: Dict[str, Any] = {"domains": total, "min_iou": min_iou}
+    for level in levels:
+        out[level] = round(hits[level] / total, 4) if total else None
+    return out
 
 
 def grouped_scores(rows: Sequence[BenchmarkRow]) -> Dict[str, Any]:
@@ -272,12 +341,40 @@ def format_report(result: Dict[str, Any]) -> str:
     lines.append("")
     if published:
         lines.append(
-            "The last row is Chainsaw's own published column. The row above it "
-            "is Chainsaw's **same predictions** re-scored with our metric code. "
-            "The gap between the two is the metric definition, not the model, "
-            "which is why Domaino is compared against the re-scored row."
+            "The last row is Chainsaw's own published column. The first row "
+            "is Chainsaw's **same predictions** re-scored with our metric code, "
+            "against the truth in the named columns of their file. Compare "
+            "Domaino with that row; the published column weights domains by length."
         )
         lines.append("")
+
+    lines.append("## With the published methods' metrics")
+    lines.append("")
+    lines.append(
+        "Definitions reproduced from CHAINSAW's released per-chain scores (see "
+        "`domaino.paper_metrics`). Boundary precision, recall and MCC follow DeepDom, "
+        "pooled over residues within +-20 of an inter-domain boundary."
+    )
+    lines.append("")
+    lines.append(
+        "| Method | IoU (length-weighted) | correct domains | NDO | boundary distance "
+        "| precision +-20 | recall +-20 | MCC +-20 | count MAE |"
+    )
+    lines.append("|---" * 9 + "|")
+    for group in ("all", "single_domain", "multidomain", "discontinuous"):
+        for name, entry in result["methods"].items():
+            row = entry["groups"].get(group, {})
+            paper = row.get("paper_metrics")
+            if not paper:
+                continue
+            lines.append(
+                f"| {name} ({group.replace('_', ' ')}, n={row.get('chains')}) | "
+                f"{paper['iou_length_weighted']} | {paper['proportion_correct']} | {paper['ndo']} | "
+                f"{paper['boundary_distance']} | {paper['boundary_precision_20']} | "
+                f"{paper['boundary_recall_20']} | {paper['boundary_mcc_20']} | "
+                f"{row.get('domain_count_mae')} |"
+            )
+    lines.append("")
 
     lines.append("## By chain category, mean IoU")
     lines.append("")
