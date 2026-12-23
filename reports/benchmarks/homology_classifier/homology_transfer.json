@@ -1,0 +1,63 @@
+{
+ "task": "CATH labels transferred from the closest training domain",
+ "records": "chains.cath.jsonl.gz",
+ "train_members": "train.txt",
+ "eval_members": "validation.txt",
+ "search": {
+  "tool": "mmseqs2 easy-search",
+  "sensitivity": 7.5,
+  "max_evalue": 0.001
+ },
+ "domains": 7211,
+ "with_hit": 1091,
+ "coverage": 0.1513,
+ "accuracy_all": {
+  "C": 0.1499,
+  "A": 0.1484,
+  "T": 0.1476,
+  "H": 0.1457
+ },
+ "accuracy_with_hit": {
+  "C": 0.9908,
+  "A": 0.9808,
+  "T": 0.9753,
+  "H": 0.9633
+ },
+ "by_identity": {
+  "30-50%": {
+   "domains": 250,
+   "C": 1.0,
+   "A": 0.988,
+   "T": 0.988,
+   "H": 0.984
+  },
+  "50-90%": {
+   "domains": 43,
+   "C": 0.907,
+   "A": 0.8605,
+   "T": 0.8605,
+   "H": 0.8372
+  },
+  "<30%": {
+   "domains": 776,
+   "C": 0.9987,
+   "A": 0.991,
+   "T": 0.9884,
+   "H": 0.982
+  },
+  ">=90%": {
+   "domains": 22,
+   "C": 0.7727,
+   "A": 0.7727,
+   "T": 0.5909,
+   "H": 0.3182
+  },
+  "no hit": {
+   "domains": 6120,
+   "C": 0.0,
+   "A": 0.0,
+   "T": 0.0,
+   "H": 0.0
+  }
+ }
+}

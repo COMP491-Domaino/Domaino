@@ -1,0 +1,86 @@
+{
+ "task": "CATH labels on true segments: learned head versus retrieval",
+ "checkpoint": "v6ft-pairwise-2fef118a4f2d-best.pt",
+ "domains": 4487,
+ "index_domains": 135194,
+ "policies": {
+  "model": {
+   "C": 0.9314,
+   "A": 0.9305,
+   "T": 0.9291,
+   "H": 0.9216,
+   "answered": 0.9331
+  },
+  "embedding": {
+   "C": 0.9969,
+   "A": 0.9931,
+   "T": 0.99,
+   "H": 0.9837,
+   "answered": 1.0
+  },
+  "sequence": {
+   "C": 0.9507,
+   "A": 0.9492,
+   "T": 0.949,
+   "H": 0.9474,
+   "answered": 0.9521
+  },
+  "hybrid": {
+   "C": 0.9846,
+   "A": 0.9831,
+   "T": 0.9824,
+   "H": 0.9786,
+   "answered": 0.9869
+  },
+  "hybrid_embedding": {
+   "C": 0.9973,
+   "A": 0.9947,
+   "T": 0.9929,
+   "H": 0.9886,
+   "answered": 1.0
+  }
+ },
+ "by_stratum": {
+  "30-50%": {
+   "domains": 443,
+   "model": 0.8713,
+   "embedding": 0.9774,
+   "sequence": 0.991,
+   "hybrid": 0.991,
+   "hybrid_embedding": 0.991
+  },
+  "50-90%": {
+   "domains": 1104,
+   "model": 0.9429,
+   "embedding": 0.9928,
+   "sequence": 0.9937,
+   "hybrid": 0.9937,
+   "hybrid_embedding": 0.9937
+  },
+  "<30%": {
+   "domains": 122,
+   "model": 0.8443,
+   "embedding": 0.9754,
+   "sequence": 0.9836,
+   "hybrid": 0.9836,
+   "hybrid_embedding": 0.9836
+  },
+  ">=90%": {
+   "domains": 2603,
+   "model": 0.947,
+   "embedding": 0.9915,
+   "sequence": 0.9969,
+   "hybrid": 0.9969,
+   "hybrid_embedding": 0.9969
+  },
+  "no hit": {
+   "domains": 215,
+   "model": 0.6512,
+   "embedding": 0.8605,
+   "sequence": 0.0,
+   "hybrid": 0.6512,
+   "hybrid_embedding": 0.8605
+  }
+ },
+ "mean_neighbour_similarity": 0.9749
+}
