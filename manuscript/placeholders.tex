@@ -1,0 +1,30 @@
+% ---------------------------------------------------------------------------
+% Numbers that are not final yet. Every one of these is a measurement that is
+% either running or not yet started; none is a guess. Replace the value, not
+% the macro, so the text never has to be edited again.
+%
+%   \TBD{what is missing}   renders as a visible marker in the draft
+% ---------------------------------------------------------------------------
+\newcommand{\TBD}[1]{\textcolor{red}{[#1]}}
+
+% --- dataset_v6 model, scored on the shared yardsticks (jobs running) -------
+\newcommand{\vsixEcod}{\TBD{v6 ECOD IoU}}
+\newcommand{\vsixEcodMulti}{\TBD{v6 ECOD multidomain IoU}}
+\newcommand{\vsixEcodDisc}{\TBD{v6 ECOD discontinuous IoU}}
+\newcommand{\vsixEcodLow}{\TBD{v6 ECOD IoU below 30\% identity}}
+\newcommand{\vsixOwnTest}{\TBD{v6 on the CATH 4.3 test split}}
+\newcommand{\vsixChainsawSet}{\TBD{v6 on the CATH1363 test split}}
+
+% --- seed ensemble (not started) -------------------------------------------
+\newcommand{\ensembleEcod}{\TBD{two-seed ensemble, ECOD}}
+\newcommand{\ensembleGain}{\TBD{ensemble gain over a single seed}}
+
+% --- CATH1363 reproduction (competitors done, Domaino scoring pending) ------
+\newcommand{\unidocCathThirteen}{\TBD{UniDoc on CATH1363}}
+\newcommand{\chainsawCathThirteenOurs}{\TBD{Chainsaw re-run on our files}}
+
+% --- retrieval classifier: measured, 2026-12-22 ----------------------------
+% Still pending: the same table for the separately retrained classifier head
+% (-clf.pt), which v6-finish is producing; the row below uses the head trained
+% jointly during fine-tuning.
+\newcommand{\retrievalHeadRetrained}{\TBD{retrained head, H}}

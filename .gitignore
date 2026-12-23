@@ -25,3 +25,15 @@ checkpoints/
 
 # Weights & Biases run files
 wandb/
+
+# Per-chain prediction dumps written by domaino.train.evaluate_split: about a
+# megabyte each and regenerable from a released checkpoint plus the record
+# files. data/processed/ above already excludes the records and every
+# competitor's raw output, so committing these would not make a clone
+# reproducible on its own; the summary .json and .md beside them are what the
+# reports are read from.
+*.predictions.json
+
+# UniDoc_struct shells out to ./stride, which writes pdb_ss into whatever
+# directory it was started from.
+pdb_ss
