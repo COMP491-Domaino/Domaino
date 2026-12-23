@@ -1,0 +1,37 @@
+{
+ "ground_truth": "ECOD v296",
+ "window": {
+  "validation": [
+   "2024-04-01",
+   "2024-10-01"
+  ],
+  "benchmark": [
+   "2024-10-01",
+   null
+  ]
+ },
+ "composition": {
+  "benchmark": {
+   "chains": 14549,
+   "single_domain": 10873,
+   "multidomain": 3676,
+   "discontinuous": 861,
+   "curated": 0
+  },
+  "validation": {
+   "chains": 3000,
+   "single_domain": 2242,
+   "multidomain": 758,
+   "discontinuous": 219,
+   "curated": 0
+  }
+ },
+ "dropped": {
+  "in the training records": 478,
+  "domains overlap": 4876,
+  "domains cover under 40% of the chain": 2286,
+  "length outside 50-4128": 1710,
+  "domain range outside the sequence": 75
+ },
+ "seed": 20261216
+}

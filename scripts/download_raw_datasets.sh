@@ -226,10 +226,36 @@ do
 done
 
 # CATHe2. Only the full Zenodo archive carries the test-domain identifiers that
-# the exclusion needs; the GitHub repository publishes labels without them.
-download_file \
-    "https://zenodo.org/records/14970431/files/data.zip?download=1" \
-    "${CATHE2_DIR}/data.zip"
+# the exclusion needs; the GitHub repository publishes labels without them. The
+# archive is 36.8 GB and everything this project wants from it is one 54 KB list
+# of 6712 domain identifiers, so the identifiers are extracted straight after
+# the download and the archive is then expendable. configs/ point at the
+# extracted list, and a rebuild that still has it skips the download entirely:
+# keeping 36.8 GB on disk to re-read one small member of it is not worth it.
+if [[ -f "${CATHE2_DIR}/test_domains.txt" ]]; then
+    echo "Already extracted: ${CATHE2_DIR}/test_domains.txt (skipping the 36.8 GB archive)"
+else
+    download_file \
+        "https://zenodo.org/records/14970431/files/data.zip?download=1" \
+        "${CATHE2_DIR}/data.zip"
+
+    echo "Extracting CATHe2 test-domain identifiers..."
+    python3 - "${CATHE2_DIR}/data.zip" "${CATHE2_DIR}/test_domains.txt" <<'PYEOF'
+import csv, io, sys, zipfile
+
+archive, destination = sys.argv[1], sys.argv[2]
+member = "data/Dataset/csv/Test_ids_for_3Di_usage_pLDDT_threshold_0.csv"
+with zipfile.ZipFile(archive) as handle:
+    with handle.open(member) as raw:
+        rows = list(csv.reader(io.TextIOWrapper(raw, encoding="utf-8")))
+header = [c.strip().lower() for c in rows[0]]
+column = header.index("domain") if "domain" in header else len(header) - 1
+domains = sorted({r[column].strip() for r in rows[1:] if r and r[column].strip()})
+with open(destination, "w", encoding="utf-8") as out:
+    out.write("\n".join(domains) + "\n")
+print(f"wrote {len(domains)} identifiers to {destination}")
+PYEOF
+fi
 
 # Superfamily labels of the CATHe2 test set, used by the audit to report how
 # much of their label space our CATH label space covers.

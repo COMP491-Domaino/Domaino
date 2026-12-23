@@ -1,0 +1,27 @@
+{
+ "records": "data/processed/dataset_v5/chains.jsonl.gz",
+ "rule": {
+  "training keeps PDB entries deposited before": "2024-04-01",
+  "homology filter": "none, by design; see domaino.data.identity_strata"
+ },
+ "train": {
+  "chains": 468998,
+  "sequences": 112659,
+  "multidomain_chains": 171637,
+  "discontinuous_chains": 67794
+ },
+ "evaluation": {
+  "benchmark_ecod": {
+   "chains": 14549,
+   "from": "benchmark_ecod"
+  },
+  "validation": {
+   "chains": 3000,
+   "from": "validation_ecod"
+  }
+ },
+ "dropped": {
+  "no sequence or no domains": 24549,
+  "deposited on or after 2024-04-01": 422
+ }
+}

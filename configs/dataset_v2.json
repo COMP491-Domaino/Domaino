@@ -21,7 +21,7 @@
     "ted_domains": "@/data/raw/ted/v5/ted_365m.domain_summary.cath.globularity.taxid.tsv.gz",
     "chainsaw_splits": "@/data/raw/benchmarks/chainsaw/chainsaw_cath1363_train_test_splits.json",
     "chainsaw_ground_truth": "@/data/raw/benchmarks/chainsaw/chainsaw_model_v3_on_cath1363_test.csv",
-    "cathe2_test_ids": "@/data/raw/benchmarks/cathe2/data.zip",
+    "cathe2_test_ids": "@/data/raw/benchmarks/cathe2/test_domains.txt",
     "cathe2_test_labels": "@/data/raw/benchmarks/cathe2/Y_Test_SF.csv"
   },
   "comment_weights": "Relative loss weight per source. CATH is experimental ground truth; Pfam regions are auxiliary boundary evidence only; TED weights are set per consensus level in sources/ted.py.",
