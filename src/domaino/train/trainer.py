@@ -171,6 +171,10 @@ class TrainConfig:
     structure_channels: int = 32
     structure_attention_bias: bool = True
     structure_dropout: float = 0.15
+    # Keep a chain's distances when its aligned error is missing (13 pair
+    # channels instead of 12); needed to pretrain on the bulk AlphaFold
+    # archives, which ship models without PAE.
+    structure_pae_optional: bool = False
 
     def __post_init__(self) -> None:
         if self.architecture not in ARCHITECTURES:
@@ -254,6 +258,7 @@ _LATER_DEFAULTS: Dict[str, Any] = {
     "structure_channels": 32,
     "structure_attention_bias": True,
     "structure_dropout": 0.15,
+    "structure_pae_optional": False,
 }
 
 
@@ -363,6 +368,7 @@ class CompleteModel:
                 structure_inputs=config.structure_inputs,
                 structure_channels=config.structure_channels if config.structure_inputs else 0,
                 structure_attention_bias=config.structure_attention_bias,
+                structure_pae_optional=config.structure_pae_optional,
             )
             self.segmentation = seg.build_network(self.seg_config).to(device)
         else:
@@ -795,6 +801,24 @@ def _decode_batch(
     return predictions
 
 
+def structure_for(batcher, batch, config: TrainConfig):
+    """The batch's structure tensors, or None when its pair maps would not fit.
+
+    `batch_by_tokens` lets a chain longer than the pixel budget form a batch of
+    its own, and the pair maps of a 4,128-residue chain are 17 million pixels
+    per channel: gigabytes once the 2-D branch runs over them. Such a batch
+    trains and scores on the sequence alone, which is the path a chain with no
+    AlphaFold model takes anyway.
+    """
+    if not config.structure_inputs:
+        return None
+    budget = config.pixel_budget()
+    longest = max(example.length for example in batch)
+    if budget and longest * longest * len(batch) > budget:
+        return None
+    return batcher.structure(batch)
+
+
 def evaluate(
     model: CompleteModel,
     examples: Sequence[ChainExample],
@@ -831,7 +855,7 @@ def evaluate(
                 model.encode(batch) if model.encoder is not None
                 else batcher.build(batch)
             )
-            structure = batcher.structure(batch) if config.structure_inputs else None
+            structure = structure_for(batcher, batch, config)
             out = run_segmentation(model, features, mask, structure)
             decoded = _decode_batch(model, out, batch, decoders)
             if len(decoders) > 1:
@@ -1045,9 +1069,9 @@ def train(
                 model.encode(batch) if model.encoder is not None
                 else batcher.build(batch)
             )
-            structure = None
-            if config.structure_inputs:
-                structure = drop_structures(batcher.structure(batch), config.structure_dropout)
+            structure = structure_for(batcher, batch, config)
+            if structure is not None:
+                structure = drop_structures(structure, config.structure_dropout)
             # Training-batch metrics are only computed on the steps that log
             # them, so they cost nothing on the others.
             want_metrics = on_step is not None and (global_step + 1) % 50 == 0

@@ -45,7 +45,16 @@ PAE_WIDTH = 4.0
 INSULATION_WINDOWS = (8, 16, 32, 64)
 INSULATION_CHANNELS = 2 * len(INSULATION_WINDOWS)
 PAIR_CHANNELS = len(DISTANCE_CENTRES) + len(PAE_CENTRES) + 1
+# With `split_validity`, distance and aligned error carry a validity channel
+# each, so a model whose aligned error was never downloaded still contributes
+# its geometry. The bulk AlphaFold archives ship models without PAE, which is
+# the only affordable way to put structure into pretraining.
+PAIR_CHANNELS_SPLIT = PAIR_CHANNELS + 1
 RESIDUE_CHANNELS = 2 + 2 * INSULATION_CHANNELS
+
+
+def pair_channels(split_validity: bool) -> int:
+    return PAIR_CHANNELS_SPLIT if split_validity else PAIR_CHANNELS
 
 
 def structure_store_path(embeddings_root: str, split: str) -> str:
@@ -211,7 +220,7 @@ def drop_structures(structure, rate: float, generator=None):
     return plddt, distance, pae
 
 
-def structure_inputs(structure, mask):
+def structure_inputs(structure, mask, split_validity: bool = False):
     """uint8 structure tensors -> (pair channels, residue features), both float32.
 
     Pair channels ``(B, PAIR_CHANNELS, L, L)``: radial basis encodings of the
@@ -219,6 +228,12 @@ def structure_inputs(structure, mask):
     zero where a pair has no structure. Residue features ``(B, L,
     RESIDUE_CHANNELS)``: pLDDT / 100, has-structure, insulation profiles of
     the contact map (distance < 8 A, softened) and of PAE closeness.
+
+    With `split_validity` the two measurements are masked separately and the
+    last two channels are their validities, so a chain with distances but no
+    aligned error keeps its distance channels instead of losing its structure
+    altogether. Without it the behaviour is exactly as the released T4.6
+    checkpoint was trained: a pair counts only where both are present.
     """
     import torch
 
@@ -226,21 +241,30 @@ def structure_inputs(structure, mask):
     mask = mask.float()
     with torch.autocast(device_type=mask.device.type, enabled=False):
         residue_valid = (plddt_q != MISSING).float() * mask
-        pair_valid = ((distance_q != MISSING) & (pae_q != MISSING)).float()
-        pair_valid = pair_valid * pair_valid.transpose(1, 2)
-        pair_valid = pair_valid * (residue_valid[:, :, None] * residue_valid[:, None, :])
+        both = residue_valid[:, :, None] * residue_valid[:, None, :]
+
+        def symmetric(flag):
+            flag = flag.float()
+            return flag * flag.transpose(1, 2) * both
+
+        distance_valid = symmetric(distance_q != MISSING)
+        pae_valid = symmetric(pae_q != MISSING)
+        pair_valid = distance_valid * pae_valid
+        if not split_validity:
+            distance_valid = pae_valid = pair_valid
         distance = distance_q.float() / DISTANCE_SCALE
         pae = pae_q.float() / PAE_SCALE
         pae = (pae + pae.transpose(1, 2)) / 2
         channels = [
-            torch.exp(-((distance - c) / DISTANCE_WIDTH) ** 2) for c in DISTANCE_CENTRES
+            torch.exp(-((distance - c) / DISTANCE_WIDTH) ** 2) * distance_valid
+            for c in DISTANCE_CENTRES
         ] + [
-            torch.exp(-((pae - c) / PAE_WIDTH) ** 2) for c in PAE_CENTRES
+            torch.exp(-((pae - c) / PAE_WIDTH) ** 2) * pae_valid for c in PAE_CENTRES
         ]
-        pairs = torch.stack(channels + [torch.ones_like(distance)], dim=1)
-        pairs = pairs * pair_valid[:, None]
-        contacts = torch.sigmoid(8.0 - distance) * pair_valid
-        closeness = torch.exp(-pae / 4.0) * pair_valid
+        validity = [distance_valid, pae_valid] if split_validity else [distance_valid]
+        pairs = torch.stack(channels + validity, dim=1)
+        contacts = torch.sigmoid(8.0 - distance) * distance_valid
+        closeness = torch.exp(-pae / 4.0) * pae_valid
         residues = torch.cat([
             (plddt_q.float() / 100.0 * residue_valid)[..., None],
             residue_valid[..., None],

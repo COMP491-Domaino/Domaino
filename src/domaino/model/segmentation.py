@@ -45,7 +45,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .decode import BOUNDARY, DOMAIN, LINKER, RESIDUE_CLASSES
-from .structure import PAIR_CHANNELS, RESIDUE_CHANNELS, missing_structure, structure_inputs
+from .structure import RESIDUE_CHANNELS, missing_structure, pair_channels, structure_inputs
 from .trunk import TrunkConfig, build_trunk
 
 # Distance buckets for the pair head's relative-position bias. Sequence
@@ -85,6 +85,10 @@ class SegmentationConfig:
     structure_dilations: Tuple[int, ...] = (1, 2, 4, 8, 16, 32)
     # Recompute the 2D blocks in the backward pass instead of storing them.
     structure_checkpoint: bool = True
+    # Mask the distance and aligned-error channels separately, so a chain whose
+    # PAE was never downloaded keeps its geometry. Off reproduces the released
+    # T4.6 checkpoint, which has 12 pair channels rather than 13.
+    structure_pae_optional: bool = False
 
     @property
     def uses_structure(self) -> bool:
@@ -571,7 +575,8 @@ def build_network(config: Optional[SegmentationConfig] = None):
             self.residue_head = nn.Linear(config.hidden_dim, len(RESIDUE_CLASSES))
             self.pair_head = PairHead(config.hidden_dim, config.pair_rank)
             structure_maps = (
-                PAIR_CHANNELS if config.structure_inputs and config.structure_attention_bias else 0
+                pair_channels(config.structure_pae_optional)
+                if config.structure_inputs and config.structure_attention_bias else 0
             )
             self.attention = nn.ModuleList(
                 AttentionLayer(config.hidden_dim, config.attention_heads, config.dropout,
@@ -585,7 +590,8 @@ def build_network(config: Optional[SegmentationConfig] = None):
                 nn.init.zeros_(self.structure_residue.weight)
                 nn.init.zeros_(self.structure_residue.bias)
                 if config.structure_channels:
-                    self.structure_branch = PairMapBranch(PAIR_CHANNELS, config.structure_channels)
+                    self.structure_branch = PairMapBranch(
+                        pair_channels(config.structure_pae_optional), config.structure_channels)
 
         @property
         def uses_structure(self) -> bool:
@@ -629,7 +635,8 @@ def build_network(config: Optional[SegmentationConfig] = None):
             if config.uses_structure:
                 if structure is None:
                     structure = missing_structure(mask)
-                structure_features = structure_inputs(structure, mask)
+                structure_features = structure_inputs(
+                    structure, mask, split_validity=self.config.structure_pae_optional)
             features = self.trunk(embeddings, mask, structure=structure_features)
             out: Dict[str, object] = {
                 "residue_logits": self.residue_head(features),

@@ -46,6 +46,10 @@ source /etc/profile.d/lmod.sh 2>/dev/null || true
 module load git/2.9.5 2>/dev/null || true
 command -v git >/dev/null || echo "WARNING: git unavailable; the run record cannot name its revision"
 
+# The 2-D structure branch allocates and frees large pair maps, so the cache
+# fragments; expandable segments keep a long run from failing on a big batch.
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+
 echo "host:   $(hostname)"
 echo "config: ${CONFIG}"
 echo "init:   ${INIT:-none}"

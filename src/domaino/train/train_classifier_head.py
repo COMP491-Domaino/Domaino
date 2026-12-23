@@ -42,7 +42,7 @@ def pooled_domains(model, examples, batcher, max_tokens: int):
     """Pooled trunk features and CATH labels for every labelled domain."""
     import torch
 
-    from .trainer import run_segmentation
+    from .trainer import run_segmentation, structure_for
 
     vectors: List[Any] = []
     labels: Dict[str, List[str]] = {level: [] for level in LEVELS}
@@ -50,7 +50,7 @@ def pooled_domains(model, examples, batcher, max_tokens: int):
         for batch in iter_epoch(examples, max_tokens, seed=0, shuffle=False,
                                 max_pixels=model.config.pixel_budget()):
             features, mask, _ = batcher.build(batch)
-            structure = batcher.structure(batch) if model.config.structure_inputs else None
+            structure = structure_for(batcher, batch, model.config)
             out = run_segmentation(model, features, mask, structure)
             for row, example in enumerate(batch):
                 for index, segments in enumerate(example.domains):

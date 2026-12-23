@@ -48,7 +48,7 @@ def run_checkpoint(path: str, examples, store, file_config, split: str, device, 
     """Predicted domains per chain, classification scores, and the model's facts."""
     import torch
 
-    from .trainer import CompleteModel, TrainConfig, run_segmentation
+    from .trainer import CompleteModel, TrainConfig, run_segmentation, structure_for
 
     payload = torch.load(path, map_location="cpu", weights_only=False)
     state = payload["state"]
@@ -73,7 +73,7 @@ def run_checkpoint(path: str, examples, store, file_config, split: str, device, 
         for batch in iter_epoch(examples, max_tokens, seed=0, shuffle=False,
                                 max_pixels=config.pixel_budget()):
             features, mask, _ = batcher.build(batch)
-            structure = batcher.structure(batch) if config.structure_inputs else None
+            structure = structure_for(batcher, batch, config)
             out = run_segmentation(model, features, mask, structure)
             residue = torch.softmax(out["residue_logits"].float(), dim=-1).cpu().numpy()
             for row, example in enumerate(batch):
