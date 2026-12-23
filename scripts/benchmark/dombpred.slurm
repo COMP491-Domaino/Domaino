@@ -4,7 +4,7 @@
 #SBATCH --account=kutem
 #SBATCH --cpus-per-task=24
 #SBATCH --mem=64G
-#SBATCH --time=12:00:00
+#SBATCH --time=36:00:00
 #SBATCH --output=logs/dombpred-%j.out
 set -uo pipefail
 ROOT=/scratch/erkmenerken22/Domaino/Domaino
@@ -56,6 +56,12 @@ set -uo pipefail
 chain="$1"; dir="$2"; results="$3"; sdsl="$4"; tool="$5"; py37="$6"; jack="$7"
 d="$dir/$chain"
 [[ -f "$d/seq.fasta" ]] || exit 0
+# DomBpred's clustering costs one to three minutes on a long chain, so the full
+# benchmark does not fit in one sitting. Skipping a chain that already has a
+# non-empty answer makes the job restartable: the prepared inputs and the
+# jackhmmer alignments are both kept on disk, so a resumed run only pays for the
+# chains still outstanding.
+[[ -s "$results/$chain.txt" ]] && exit 0
 if [[ ! -s "$d/$chain.txt" ]]; then
     "$jack" --notextw --cpu 1 -A "$d/$chain.txt" "$d/seq.fasta" "$sdsl" > /dev/null 2>&1
 fi
