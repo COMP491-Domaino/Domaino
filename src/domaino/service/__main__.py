@@ -17,11 +17,38 @@ from typing import Optional, Sequence
 
 from .app import Service, serve
 from .jobs import JobStore
-from .predict import build_predictor
+from .predict import ResolvedOptions, build_predictor
+
+# Ubiquitin: short, real, and enough to pull the encoder's weights into memory
+# and run one prediction end to end before the first visitor asks for one.
+WARM_UP = (
+    "MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG"
+)
 
 
 def log(message: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {message}", flush=True)
+
+
+def warm_up(predictor) -> None:
+    """Run one prediction at startup, so the first visitor does not wait for it.
+
+    The encoder loads its weights on first use, which is seconds to a minute;
+    paying that here keeps the interface's first answer as fast as its second.
+    """
+    options = ResolvedOptions.from_request(
+        None, getattr(predictor, "architecture", "pairwise")
+    )
+    started = time.time()
+    try:
+        result = predictor.predict(WARM_UP, options, name="warm-up")
+    except Exception as problem:  # noqa: BLE001 - the server must still start
+        log(f"warm-up prediction failed ({type(problem).__name__}: {problem})")
+        return
+    log(
+        f"warm-up: {len(result['domains'])} domain(s) in {len(WARM_UP)} residues "
+        f"in {time.time() - started:.1f} s"
+    )
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -44,6 +71,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--job-retention-minutes", type=float, default=60.0,
         help="how long a finished result is kept before it is forgotten",
+    )
+    parser.add_argument(
+        "--no-warm-up", action="store_true",
+        help="do not run one prediction at startup; the first request then "
+        "waits for the encoder's weights to load",
     )
     parser.add_argument(
         "--no-structure-lookup", action="store_true",
@@ -75,6 +107,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         log=log,
         **({"structure_provider": None} if args.no_structure_lookup else {}),
     )
+    if not args.no_warm_up:
+        warm_up(predictor)
+    if getattr(predictor, "uses_structure", False) and not args.no_structure_lookup:
+        log("the checkpoint reads AlphaFold input: every prediction looks the "
+            "sequence up in AlphaFold DB first")
     serve(args.host, args.port, service, static_root=args.static)
     return 0
 

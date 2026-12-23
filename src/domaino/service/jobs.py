@@ -30,7 +30,7 @@ FAILED = "failed"
 JobStatus = str
 
 TERMINAL = frozenset({SUCCEEDED, FAILED})
-STAGES = ("validating", "embedding", "segmenting", "classifying", "done")
+STAGES = ("validating", "structure", "embedding", "segmenting", "classifying", "done")
 
 
 def _timestamp() -> str:

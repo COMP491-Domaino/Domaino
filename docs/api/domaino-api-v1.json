@@ -105,7 +105,7 @@
           "additionalProperties": false,
           "properties": {
             "stage": {
-              "enum": ["validating", "embedding", "segmenting", "classifying", "done"],
+              "enum": ["validating", "structure", "embedding", "segmenting", "classifying", "done"],
               "description": "Named stages rather than a percentage: the frontend shows what is happening, and a stage that stalls names itself."
             },
             "message": {"type": "string"}
@@ -235,6 +235,10 @@
             "value": {"type": ["number", "null"]},
             "epoch": {"type": ["integer", "null"]}
           }
+        },
+        "inputs": {
+          "enum": ["sequence", "sequence+structure"],
+          "description": "What this prediction read. A checkpoint trained with AlphaFold input reports `sequence+structure` only when a model of this exact sequence, with its aligned error, was found; otherwise it falls back to the sequence alone and reports `sequence`. In /health it is what the loaded checkpoint can read."
         }
       }
     },
@@ -271,7 +275,11 @@
         "mean_plddt": {"type": "number", "minimum": 0, "maximum": 100, "description": "Mean per-residue confidence of the structure model (pLDDT), not of Domaino."},
         "residues": {"type": "integer", "minimum": 1},
         "entry_url": {"type": "string"},
-        "format": {"enum": ["pdb"]}
+        "format": {"enum": ["pdb"]},
+        "aligned_error": {
+          "enum": ["available", "unavailable"],
+          "description": "Whether the predicted aligned error of this model was fetched too. The model reads distance and aligned error together, so `unavailable` means the prediction read the sequence alone."
+        }
       }
     },
 

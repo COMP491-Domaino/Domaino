@@ -86,8 +86,12 @@ class Service:
         payload = {
             "status": "ok",
             "api_version": API_VERSION,
+            # In /health `inputs` is what this server can read, not what one
+            # prediction did: a structure-reading checkpoint needs a lookup
+            # provider to read anything.
             "model": self.predictor.model_info(
-                ResolvedOptions.from_request(None, self._default_architecture())
+                ResolvedOptions.from_request(None, self._default_architecture()),
+                structure=self._reads_structure(),
             ),
             "jobs": self.store.counts(),
             "structure_sources": list(provider_sources(self.structure_provider)),
@@ -117,10 +121,17 @@ class Service:
         job = self.store.create(parsed.sequence, name=parsed.name)
         if options.include_structure:
             self.store.request_structure(job.job_id)
-            # Only a fingerprint goes to the lookup, so the job can still drop
-            # its sequence as soon as the prediction finishes.
-            self._start_structure(job.job_id, Fingerprint.of(parsed.sequence))
-        self._run(job.job_id, parsed, options)
+        if self._reads_structure():
+            # The loaded checkpoint reads structure, so the prediction needs
+            # the lookup's result: it runs inside the job, and the 3-D view
+            # reuses the same model file rather than fetching it twice.
+            self._run(job.job_id, parsed, options, fetch_structure=True)
+        else:
+            if options.include_structure:
+                # Only a fingerprint goes to the lookup, so the job can still
+                # drop its sequence as soon as the prediction finishes.
+                self._start_structure(job.job_id, Fingerprint.of(parsed.sequence))
+            self._run(job.job_id, parsed, options)
         current = self.store.get(job.job_id)
         assert current is not None
         return 202, self._checked("Job", current.as_json())
@@ -176,6 +187,13 @@ class Service:
     def _default_architecture(self) -> str:
         return getattr(self.predictor, "architecture", "pairwise")
 
+    def _reads_structure(self) -> bool:
+        """Whether the loaded checkpoint takes AlphaFold input at all."""
+        return bool(
+            self.structure_provider is not None
+            and getattr(self.predictor, "uses_structure", False)
+        )
+
     def _start_structure(self, job_id: str, fingerprint: Fingerprint) -> None:
         def work() -> None:
             outcome = lookup_structure(self.structure_provider, fingerprint)
@@ -186,22 +204,42 @@ class Service:
             return
         threading.Thread(target=work, daemon=True).start()
 
-    def _run(self, job_id: str, parsed, options: ResolvedOptions) -> None:
+    def _run(
+        self,
+        job_id: str,
+        parsed,
+        options: ResolvedOptions,
+        fetch_structure: bool = False,
+    ) -> None:
+        args = (job_id, parsed, options, fetch_structure)
         if self.synchronous:
-            self._execute(job_id, parsed, options)
+            self._execute(*args)
             return
-        thread = threading.Thread(
-            target=self._execute, args=(job_id, parsed, options), daemon=True
-        )
+        thread = threading.Thread(target=self._execute, args=args, daemon=True)
         self._threads[job_id] = thread
         thread.start()
 
-    def _execute(self, job_id: str, parsed, options: ResolvedOptions) -> None:
+    def _execute(
+        self,
+        job_id: str,
+        parsed,
+        options: ResolvedOptions,
+        fetch_structure: bool = False,
+    ) -> None:
         def progress(stage: str, message: str) -> None:
             self.store.advance(job_id, stage, message)
 
         try:
             self.store.start(job_id)
+            structure = None
+            if fetch_structure:
+                progress("structure", "looking this sequence up in AlphaFold DB")
+                outcome = lookup_structure(
+                    self.structure_provider, Fingerprint.of(parsed.sequence)
+                )
+                if options.include_structure:
+                    self.store.set_structure(job_id, outcome.summary, outcome.model)
+                structure = (outcome.model, outcome.pae)
             result = self.predictor.predict(
                 parsed.sequence,
                 options,
@@ -209,6 +247,7 @@ class Service:
                 warnings=parsed.warnings,
                 progress=progress,
                 retention=self.store.retention_note(),
+                structure=structure,
             )
             if self.validate_responses:
                 # A malformed result is a bug on this side, so it fails the job

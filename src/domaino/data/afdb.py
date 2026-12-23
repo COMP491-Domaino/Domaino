@@ -283,37 +283,73 @@ THREE_TO_ONE = {
 }
 
 
-def read_model(root: str, accession: str):
-    """(sequence, C-alpha coordinates (n, 3), pLDDT (n,), PAE (n, n)) or None."""
+def parse_model(text: str):
+    """An AlphaFold PDB file's text -> (sequence, C-alpha coordinates, pLDDT).
+
+    Split out of `read_model` so the web service can read a model it fetched
+    into memory without writing it to disk first.
+    """
     import numpy as np
 
-    paths = {kind: model_path(root, accession, kind) for kind in ("model", "pae")}
-    if not all(os.path.exists(p) for p in paths.values()):
-        return None
     residues: Dict[int, Tuple[str, Tuple[float, float, float], float]] = {}
-    with gzip.open(paths["model"], "rt") as handle:
-        for line in handle:
-            if line.startswith("ATOM") and line[12:16].strip() == "CA":
-                number = int(line[22:26])
-                residues[number] = (
-                    THREE_TO_ONE.get(line[17:20], "X"),
-                    (float(line[30:38]), float(line[38:46]), float(line[46:54])),
-                    float(line[60:66]),
-                )
+    for line in text.splitlines():
+        if line.startswith("ATOM") and line[12:16].strip() == "CA":
+            residues[int(line[22:26])] = (
+                THREE_TO_ONE.get(line[17:20], "X"),
+                (float(line[30:38]), float(line[38:46]), float(line[46:54])),
+                float(line[60:66]),
+            )
     if not residues:
         return None
     numbers = sorted(residues)
     if numbers != list(range(1, len(numbers) + 1)):
         return None  # AlphaFold DB models are complete and numbered from 1
-    sequence = "".join(residues[n][0] for n in numbers)
-    coords = np.array([residues[n][1] for n in numbers], dtype=np.float32)
-    plddt = np.array([residues[n][2] for n in numbers], dtype=np.float32)
-    with gzip.open(paths["pae"], "rt") as handle:
-        payload = json.load(handle)
+    return (
+        "".join(residues[n][0] for n in numbers),
+        np.array([residues[n][1] for n in numbers], dtype=np.float32),
+        np.array([residues[n][2] for n in numbers], dtype=np.float32),
+    )
+
+
+def parse_pae(text: str, length: int):
+    """An AlphaFold PAE document's text -> the (n, n) matrix, or None."""
+    import numpy as np
+
+    payload = json.loads(text)
     if isinstance(payload, list):
         payload = payload[0]
-    pae = np.asarray(payload["predicted_aligned_error"], dtype=np.float32)
-    if pae.shape != (len(numbers), len(numbers)):
+    values = payload.get("predicted_aligned_error")
+    if values is None:
+        return None
+    pae = np.asarray(values, dtype=np.float32)
+    return pae if pae.shape == (length, length) else None
+
+
+def read_model(root: str, accession: str, require_pae: bool = True):
+    """(sequence, C-alpha coordinates (n, 3), pLDDT (n,), PAE (n, n) or None).
+
+    The bulk AlphaFold archives carry models without predicted aligned error, so
+    with `require_pae` off a model counts even when its PAE file is absent and
+    the PAE channels are left missing (see `domaino.model.structure`).
+    """
+    import numpy as np
+
+    paths = {kind: model_path(root, accession, kind) for kind in ("model", "pae")}
+    if not os.path.exists(paths["model"]):
+        return None
+    has_pae = os.path.exists(paths["pae"])
+    if require_pae and not has_pae:
+        return None
+    with gzip.open(paths["model"], "rt") as handle:
+        parsed = parse_model(handle.read())
+    if parsed is None:
+        return None
+    sequence, coords, plddt = parsed
+    if not has_pae:
+        return sequence, coords, plddt, None
+    with gzip.open(paths["pae"], "rt") as handle:
+        pae = parse_pae(handle.read(), len(sequence))
+    if pae is None:
         return None
     return sequence, coords, plddt, pae
 
@@ -362,7 +398,8 @@ def chain_features(sequence: str, segments: Sequence[Sequence], models: Dict[str
         plddt[rows] = model_plddt[at]
         xyz = coords[at]
         distance[np.ix_(rows, rows)] = np.linalg.norm(xyz[:, None] - xyz[None, :], axis=-1)
-        pae[np.ix_(rows, rows)] = model_pae[np.ix_(at, at)]
+        if model_pae is not None:
+            pae[np.ix_(rows, rows)] = model_pae[np.ix_(at, at)]
     return (plddt, distance, pae), "ok"
 
 
@@ -387,7 +424,8 @@ def run_features(args) -> int:
                 if accession not in cache:
                     if len(cache) > 2000:
                         cache.clear()
-                    cache[accession] = read_model(args.raw, accession)
+                    cache[accession] = read_model(args.raw, accession,
+                                                 require_pae=not args.allow_missing_pae)
                 if cache[accession] is not None:
                     models[accession] = cache[accession]
             features, reason = chain_features(entry["sequence"], entry["segments"], models)
@@ -395,6 +433,8 @@ def run_features(args) -> int:
                 reason = "no_sifts"
             counts[reason] = counts.get(reason, 0) + 1
             if features is not None:
+                if all(model[3] is None for model in models.values()):
+                    counts["ok_without_pae"] = counts.get("ok_without_pae", 0) + 1
                 writer.add(chain_id, *features)
             if done % 5000 == 0:
                 log(f"{done}/{len(chains)} {counts} ({(time.time() - started) / 60:.1f} min)")
@@ -422,6 +462,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p.add_argument("--limit", type=int, default=None)
     p = sub.add_parser("features")
     p.add_argument("--split", required=True)
+    p.add_argument("--allow-missing-pae", action="store_true",
+                   help="keep a model whose predicted aligned error was never downloaded; "
+                        "the PAE channels are then missing, which only a model trained with "
+                        "structure_pae_optional can read")
     p.add_argument("--data", default="data/processed/afdb_v6")
     p.add_argument("--raw", default="data/raw/afdb_v6")
     p.add_argument("--embeddings-root", default="data/processed/dataset_v2/embeddings")

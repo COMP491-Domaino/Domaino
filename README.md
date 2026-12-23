@@ -195,6 +195,23 @@ is withheld:
 [{'start': 345, 'end': 527}] 1.10.510.10
 ```
 
+That reads the sequence alone. To let the model read an AlphaFold structure as
+well, pass the model file and its predicted aligned error as text; the model's
+own sequence must be identical to the submission, and both documents are
+needed, because T4.6 reads distance and aligned error together:
+
+```python
+from domaino.service.structure import AlphaFoldDB, Fingerprint
+
+found = AlphaFoldDB().lookup(Fingerprint.of(sequence))      # or your own files
+result = model.predict(sequence, ResolvedOptions(), structure=(found.model, found.pae))
+print(result["model"]["inputs"])                            # sequence+structure
+```
+
+With its AlphaFold model, c-Src's four domains come out the same, the SH3
+domain starting one residue later (83 instead of 82) and every domain's
+segmentation confidence higher.
+
 **Run the web tool with the model**, then open <http://127.0.0.1:8080/>:
 
 ```bash
@@ -203,10 +220,14 @@ PYTHONPATH=src python -m domaino.service --static web/app \
     --encoder-config configs/finetune_cath_alphafold.json
 ```
 
-The service does not yet fetch an AlphaFold model for a submitted sequence, so
-it runs T4.6 in its sequence-only mode. On held-out chains without a structure,
-that mode scores the same as T4.1 (table above). A 536-residue sequence takes
-about 12 seconds on a CPU.
+The service looks each submitted sequence up in AlphaFold DB and, when it finds
+the model of that exact chain, reads it: the result says so
+(`model.inputs == "sequence+structure"`) and the same file is shown in the 3-D
+view. A sequence with no model -- a mutant, a design, anything not in UniProt --
+falls back to the sequence-only mode T4.6 was trained to handle and says so in a
+warning. End to end, 536-residue c-Src answers in about 10 seconds on 8 CPU
+threads, including the lookup; one prediction runs at startup so the first
+visitor does not wait for ESM-2's weights to load.
 
 To train your own variant from the released pretraining checkpoint, see
 [Training other configurations](#training-other-configurations).
@@ -1006,8 +1027,9 @@ is bounded, and `DELETE` forgets a job immediately.
 
 > **This is a demo, not the final web tool.** Without a trained checkpoint
 > the domains and CATH labels are **simulated** to exercise the interface
-> (the page says so in a banner), and the 3-D structure is only available for
-> sequences that are in AlphaFold DB. Similar known domains and functional
+> (the page says so in a banner), and the AlphaFold model -- which the released
+> checkpoint reads as well as shows -- is only available for sequences that are
+> in AlphaFold DB. Similar known domains and functional
 > evidence (task T4.4), local structure prediction, exports beyond JSON/PDB and
 > deployment (task T4.6) are not built yet.
 
@@ -1029,7 +1051,8 @@ Ctrl+C. Useful options:
 |---|---|
 | `--port 8081` | another port, if 8080 is taken |
 | `--checkpoint checkpoints/domaino_t46.pt --encoder-config configs/finetune_cath_alphafold.json` | real predictions from the released model instead of simulated ones |
-| `--no-structure-lookup` | never contact UniProt or AlphaFold DB, e.g. on a node without internet |
+| `--no-structure-lookup` | never contact UniProt or AlphaFold DB, e.g. on a node without internet; predictions then read the sequence alone |
+| `--no-warm-up` | skip the startup prediction; the first request then waits for ESM-2's weights to load |
 
 **Use it.**
 
@@ -1052,9 +1075,16 @@ Ctrl+C. Useful options:
    * **Export JSON** saves the prediction; **Download structure** saves the
      PDB file that was shown.
 
-**Where the structure comes from.** It is for display only: the service does
-not pass it to the model, which runs in its sequence-only mode here. With `options.include_structure` the service looks it up beside
-the prediction, so the domain result never waits for it or depends on it.
+**Where the structure comes from.** With the released checkpoint it is both
+shown and **read by the model**: T4.6 takes AlphaFold input, so the service
+looks the sequence up before predicting and feeds the model's C-alpha
+distances, predicted aligned error and pLDDT into the network, then hands the
+same file to the 3-D view -- one lookup, not two. The result says which inputs
+it read (`model.inputs`), and a sequence with no model, or one whose aligned
+error cannot be fetched, falls back to the sequence-only mode the network was
+trained for rather than failing. A sequence-only checkpoint, or the mocked
+backend, runs the lookup beside the prediction instead, so the result never
+waits for it.
 The sequence's CRC64 checksum is matched to UniProt entries (reviewed ones
 first), and the AlphaFold DB model of a matching entry is used only if the
 model's own sequence is identical to the submission, so its residue numbers

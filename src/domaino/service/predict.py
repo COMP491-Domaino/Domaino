@@ -200,7 +200,11 @@ class MockPredictor:
     def __init__(self, architecture: str = "pairwise") -> None:
         self.architecture = architecture
 
-    def model_info(self, options: "ResolvedOptions") -> Dict[str, Any]:
+    uses_structure = False
+
+    def model_info(
+        self, options: "ResolvedOptions", structure: bool = False
+    ) -> Dict[str, Any]:
         return {
             "architecture": options.architecture,
             "mode": self.mode,
@@ -208,6 +212,7 @@ class MockPredictor:
             "encoder": None,
             "dataset_version": None,
             "selection": {"metric": "val_mean_iou", "value": None, "epoch": None},
+            "inputs": "sequence",
         }
 
     def predict(
@@ -218,6 +223,7 @@ class MockPredictor:
         warnings: Optional[List[Dict[str, Any]]] = None,
         progress: Optional[Callable[[str, str], None]] = None,
         retention: Optional[str] = None,
+        structure: Optional[Tuple[Optional[str], Optional[str]]] = None,
     ) -> Dict[str, Any]:
         length = len(sequence)
         if progress:
@@ -244,8 +250,8 @@ class MockPredictor:
             }
         )
         tracks = self._tracks(length, domains) if options.include_tracks else None
-        # A requested structure is looked up by the service beside this
-        # prediction (see `structure`), so it never touches this result.
+        # The mock reads no structure: a requested one is looked up beside
+        # this prediction and only reaches the 3-D view.
         return format_prediction(
             length, domains, cath, confidences,
             model=self.model_info(options), name=name, warnings=warnings,
@@ -324,6 +330,42 @@ class MockPredictor:
         return {"in_domain": in_domain, "boundary": boundary}
 
 
+# A chain's pair maps are quadratic, and the 2-D branch holds several at once:
+# past this length the structure path is skipped rather than risking the box's
+# memory, and the prediction falls back to the sequence alone.
+STRUCTURE_MAX_RESIDUES = 3000
+
+
+def structure_tensors(sequence: str, model: Optional[str], pae: Optional[str], device):
+    """A fetched AlphaFold model -> the three uint8 tensors the network reads.
+
+    Returns None when the model cannot be used, which the caller treats as a
+    chain with no structure: the same path a protein absent from AlphaFold DB
+    takes. The model's own sequence must equal the submission exactly, so its
+    residue numbering is the submission's and no alignment is needed.
+    """
+    import numpy as np
+    import torch
+
+    from ..data.afdb import parse_model, parse_pae
+    from ..model.structure import quantise
+
+    if not model or not pae or len(sequence) > STRUCTURE_MAX_RESIDUES:
+        return None
+    parsed = parse_model(model)
+    if parsed is None:
+        return None
+    model_sequence, coords, plddt = parsed
+    if model_sequence != sequence:
+        return None
+    matrix = parse_pae(pae, len(sequence))
+    if matrix is None:
+        return None
+    distance = np.linalg.norm(coords[:, None] - coords[None, :], axis=-1)
+    arrays = quantise(plddt, distance, matrix)
+    return tuple(torch.from_numpy(np.asarray(a))[None].to(device) for a in arrays)
+
+
 class ModelPredictor:
     """The trained path: encoder, segmentation model, decoder, classifier.
 
@@ -388,15 +430,24 @@ class ModelPredictor:
 
         self.encoder = rep.Esm2Encoder(encoder_config)
         self.encoder_name = self.encoder.config.model_name
+        self.uses_structure = bool(
+            self.architecture == "pairwise" and getattr(self.segmentation, "uses_structure", False)
+        )
 
-    def model_info(self, options: "ResolvedOptions") -> Dict[str, Any]:
+    def model_info(
+        self, options: "ResolvedOptions", structure: bool = False
+    ) -> Dict[str, Any]:
         return {
             "architecture": self.architecture,
             "mode": self.mode,
             "run_id": self.run_id,
             "encoder": self.encoder_name,
-            "dataset_version": self.config.get("dataset_version", "dataset_v1"),
+            # Reported, not guessed: the released checkpoint's config carries
+            # no data paths, and naming the wrong split would be worse than
+            # naming none.
+            "dataset_version": self.config.get("dataset_version"),
             "selection": self.selection,
+            "inputs": "sequence+structure" if structure else "sequence",
         }
 
     def predict(
@@ -407,6 +458,7 @@ class ModelPredictor:
         warnings: Optional[List[Dict[str, Any]]] = None,
         progress: Optional[Callable[[str, str], None]] = None,
         retention: Optional[str] = None,
+        structure: Optional[Tuple[Optional[str], Optional[str]]] = None,
     ) -> Dict[str, Any]:
         import torch
 
@@ -417,6 +469,19 @@ class ModelPredictor:
         length = len(sequence)
         warnings = list(warnings or [])
 
+        tensors = None
+        if self.uses_structure and structure is not None:
+            tensors = structure_tensors(sequence, structure[0], structure[1], self.device)
+            if tensors is None:
+                warnings.append(
+                    {
+                        "code": "structure_unavailable",
+                        "message": "no complete AlphaFold model of this exact "
+                        "sequence was available, so the prediction reads the "
+                        "sequence alone",
+                    }
+                )
+
         if progress:
             progress("embedding", f"embedding {length} residues with {self.encoder_name}")
         features = self.encoder.embed([sequence])[0].unsqueeze(0).to(self.device)
@@ -425,9 +490,13 @@ class ModelPredictor:
         if progress:
             progress("segmenting", "predicting domain boundaries")
         with torch.no_grad():
-            # A model trained with AlphaFold input runs here in its
-            # sequence-only mode: the service does not fetch structures yet.
-            out = self.segmentation(features.float(), mask=mask)
+            # With a usable AlphaFold model the network reads it; without one
+            # it runs in the sequence-only mode it was trained to fall back to.
+            out = (
+                self.segmentation(features.float(), mask=mask, structure=tensors)
+                if tensors is not None
+                else self.segmentation(features.float(), mask=mask)
+            )
             if self.architecture == "pairwise":
                 residue = torch.softmax(out["residue_logits"][0].float(), dim=-1)
                 pair = torch.sigmoid(
@@ -501,7 +570,8 @@ class ModelPredictor:
 
         return format_prediction(
             length, domains, cath, confidences,
-            model=self.model_info(options), name=name, warnings=warnings,
+            model=self.model_info(options, structure=tensors is not None),
+            name=name, warnings=warnings,
             tracks=tracks, retention=retention,
         )
 

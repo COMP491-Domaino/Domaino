@@ -14,10 +14,16 @@ const CATH_RELEASE = "https://www.cathdb.info/version/v4_4_0/";
 
 const STAGES = [
   {id: "validating", name: "Check"},
+  {id: "structure", name: "Structure"},
   {id: "embedding", name: "Embed"},
   {id: "segmenting", name: "Segment"},
   {id: "classifying", name: "Classify"},
 ];
+/* The structure step is part of the run only when the loaded checkpoint reads
+   AlphaFold input; /health says so, and a sequence-only server never shows it. */
+function stages() {
+  return STAGES.filter((s) => s.id !== "structure" || state.readsStructure);
+}
 const LEVELS = [
   {key: "C", name: "Class"},
   {key: "A", name: "Architecture"},
@@ -68,6 +74,7 @@ const state = {
   structureTimer: null,
   structurePolls: 0,
   structureSources: ["alphafold_db"],
+  readsStructure: false,
 };
 let view = null;
 
@@ -225,8 +232,9 @@ function stopTimers() {
 }
 
 function renderStages(stage, message) {
-  const at = Math.max(0, STAGES.findIndex((s) => s.id === stage));
-  $("stepper").innerHTML = STAGES.map((s, index) => {
+  const steps = stages();
+  const at = Math.max(0, steps.findIndex((s) => s.id === stage));
+  $("stepper").innerHTML = steps.map((s, index) => {
     const status = index < at ? "done" : index === at ? "now" : "";
     const bullet = index < at ? "✓" : index + 1;
     return `<li class="step ${status}"><span class="bullet">${bullet}</span>${s.name}</li>`;
@@ -309,7 +317,8 @@ function renderStats() {
   if (s && s.status === "pending") { structureValue = "Looking…"; structureSub = "AlphaFold DB"; }
   if (s && s.status === "available") {
     structureValue = s.mean_plddt != null ? `pLDDT ${Number(s.mean_plddt).toFixed(1)}` : "Available";
-    structureSub = `AlphaFold DB · ${s.model_id || ""}`;
+    structureSub = r.model.inputs === "sequence+structure"
+      ? "read by the model" : `AlphaFold DB · ${s.model_id || ""}`;
   }
   if (s && s.status === "unavailable") { structureValue = "None found"; structureSub = "domains still shown below"; }
   const tiles = [
@@ -462,8 +471,11 @@ function renderProvenance() {
     escapeHtml(r.provenance.retention || ""),
   ];
   if (s && s.status === "available") {
+    const read = r.model.inputs === "sequence+structure"
+      ? "Read by the model together with the sequence, and shown in the 3-D view."
+      : "Shown in the 3-D view; this prediction read the sequence alone.";
     lines.push(`Structure: AlphaFold DB model ${escapeHtml(s.model_id || "")}` +
-      `${s.version ? ` (v${s.version})` : ""}, CC BY 4.0. Shown for context only; Domaino does not use it.`);
+      `${s.version ? ` (v${s.version})` : ""}, CC BY 4.0. ${read}`);
   }
   $("provenance").innerHTML = lines.filter(Boolean).map((line) => `<div>${line}</div>`).join("");
 }
@@ -742,6 +754,15 @@ async function checkHealth() {
     setStatus(simulated ? "mock" : "ok",
       simulated ? "Connected · simulated model" : `Connected · ${body.model.architecture} model`);
     state.structureSources = body.structure_sources || [];
+    state.readsStructure = Boolean(
+      state.structureSources.length && body.model &&
+      body.model.inputs === "sequence+structure");
+    if (state.readsStructure) {
+      $("structureNote").textContent = "Finds the AlphaFold DB model of this " +
+        "exact sequence. The model reads it as well as the sequence, so it is " +
+        "looked up on every prediction. Only a checksum of the sequence is " +
+        "sent to UniProt, never the sequence itself.";
+    }
     if (!state.structureSources.length) {
       $("optStructure").checked = false;
       $("optStructure").disabled = true;

@@ -1,9 +1,12 @@
-"""Optional 3-D structure for the result page (task T4.5).
+"""The optional AlphaFold model of a submitted sequence (task T4.5).
 
-The structure is for display only: Domaino reads the sequence alone, and
-nothing here feeds back into segmentation or classification. It runs beside
-the prediction rather than inside it, so a slow or failed lookup never delays
-or breaks the sequence-only result.
+It serves the result page's 3-D view, and -- when the loaded checkpoint was
+trained with AlphaFold input, as the released T4.6 is -- it is also what the
+model reads beside the sequence. Either way the structure stays optional: a
+slow lookup, a missing model or a failed fetch never breaks a prediction, it
+only leaves it reading the sequence alone, which is the mode the network was
+trained to fall back to. A checkpoint that does not read structure runs the
+lookup beside the prediction instead, so it never delays the result.
 
 The first source is the AlphaFold Protein Structure Database. A submitted
 sequence is matched to UniProt entries by its CRC64 checksum, and the
@@ -11,7 +14,8 @@ AlphaFold model of a matching entry is accepted only if the model's own
 sequence has the same MD5 as the submission. Exact identity is what makes the
 model's residue numbers the submission's residue numbers, so the domain
 colours on the structure are the domain colours on the sequence map
-(milestone M4.3).
+(milestone M4.3), and what makes the model's own pair features line up with
+the sequence it is reading.
 
 Privacy: what leaves the server is the checksum and then a public UniProt
 accession, never the sequence. The lookup keeps only a fingerprint, so the
@@ -87,10 +91,17 @@ class Fingerprint:
 
 @dataclass
 class StructureResult:
-    """A lookup's outcome: the summary the API shows, plus the model file."""
+    """A lookup's outcome: the summary the API shows, plus the model file.
+
+    `pae` is the model's predicted aligned error document, when the provider
+    could fetch it. The released model reads distance and aligned error
+    together, so without it the structure contributes nothing and the
+    prediction falls back to the sequence alone.
+    """
 
     summary: Dict[str, Any]
     model: Optional[str] = None
+    pae: Optional[str] = None
 
     @classmethod
     def unavailable(cls, message: str, source: Optional[str] = None) -> "StructureResult":
@@ -147,7 +158,16 @@ class AlphaFoldDB:
                 return self._unreachable(problem)
             except (urllib.error.URLError, OSError, ValueError, KeyError) as problem:
                 return self._unreachable(problem)
-            return StructureResult(self._summary(entry, fingerprint), model)
+            pae = None
+            url = entry.get("paeDocUrl")
+            if url:
+                try:
+                    pae = self.fetch(url).decode("utf-8")
+                except (urllib.error.URLError, OSError, ValueError):
+                    pae = None     # the model alone still drives the 3-D view
+            summary = self._summary(entry, fingerprint)
+            summary["aligned_error"] = "available" if pae else "unavailable"
+            return StructureResult(summary, model, pae)
 
         return StructureResult.unavailable(
             "the sequence is in UniProt, but AlphaFold DB has no model of the "
@@ -207,8 +227,8 @@ class AlphaFoldDB:
         summary: Dict[str, Any] = {
             "status": AVAILABLE,
             "source": self.source,
-            "message": "AlphaFold DB model of this exact sequence; shown for "
-            "visualisation only and not used by Domaino",
+            "message": "AlphaFold DB model of this exact sequence, shown in the "
+            "3-D view and read by the model when its aligned error is available too",
             "model_id": entry.get("entryId") or entry.get("modelEntityId"),
             "version": entry.get("latestVersion"),
             "accession": accession,
