@@ -370,6 +370,302 @@
       0.446,
       0.0
      ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      7653,
+      0.0
+     ],
+     "boundary_distance": [
+      0.3629,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.3363,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2932,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5267,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      214,
+      0.0
+     ],
+     "correctly_parsed": [
+      5022,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.625,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.4968,
+      0.0
+     ],
+     "domains_predicted": [
+      13189,
+      0.0
+     ],
+     "domains_true": [
+      10863,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7147,
+      0.0
+     ],
+     "mean_boundary_error": [
+      16.268,
+      0.0
+     ],
+     "mean_iou": [
+      0.7103,
+      0.0
+     ],
+     "ndo": [
+      0.6682,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4623,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4865,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4865,
+      0.0
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      3310,
+      0.0
+     ],
+     "boundary_distance": [
+      0.4141,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.3106,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2459,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5288,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      67,
+      0.0
+     ],
+     "correctly_parsed": [
+      2173,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.6631,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.4396,
+      0.0
+     ],
+     "domains_predicted": [
+      5281,
+      0.0
+     ],
+     "domains_true": [
+      4224,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7382,
+      0.0
+     ],
+     "mean_boundary_error": [
+      14.451,
+      0.0
+     ],
+     "mean_iou": [
+      0.7352,
+      0.0
+     ],
+     "ndo": [
+      0.7019,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5144,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5274,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5274,
+      0.0
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1415,
+      0.0
+     ],
+     "boundary_distance": [
+      0.4478,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.3409,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2612,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5752,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      43,
+      0.0
+     ],
+     "correctly_parsed": [
+      1077,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.5795,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.6092,
+      0.0
+     ],
+     "domains_predicted": [
+      2724,
+      0.0
+     ],
+     "domains_true": [
+      2030,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.734,
+      0.0
+     ],
+     "mean_boundary_error": [
+      18.451,
+      0.0
+     ],
+     "mean_iou": [
+      0.7313,
+      0.0
+     ],
+     "ndo": [
+      0.6647,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5305,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5336,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5336,
+      0.0
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1708,
+      0.0
+     ],
+     "boundary_distance": [
+      0.4119,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.3412,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2747,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5608,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      38,
+      0.0
+     ],
+     "correctly_parsed": [
+      1139,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.579,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.5439,
+      0.0
+     ],
+     "domains_predicted": [
+      3075,
+      0.0
+     ],
+     "domains_true": [
+      2408,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7196,
+      0.0
+     ],
+     "mean_boundary_error": [
+      18.462,
+      0.0
+     ],
+     "mean_iou": [
+      0.7147,
+      0.0
+     ],
+     "ndo": [
+      0.6934,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.473,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4697,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4697,
+      0.0
+     ]
     }
    }
   },
@@ -738,6 +1034,302 @@
      ],
      "proportion_correct": [
       0.4743,
+      0.0
+     ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      7653,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6652,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.3387,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2783,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5699,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      6255,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.6098,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.5351,
+      0.0
+     ],
+     "domains_predicted": [
+      14266,
+      0.0
+     ],
+     "domains_true": [
+      10863,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.8052,
+      0.0
+     ],
+     "mean_boundary_error": [
+      8.469,
+      0.0
+     ],
+     "mean_iou": [
+      0.801,
+      0.0
+     ],
+     "ndo": [
+      0.7516,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5758,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.614,
+      0.0
+     ],
+     "proportion_correct": [
+      0.614,
+      0.0
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      3310,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6834,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.292,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2158,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5592,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      2525,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.6172,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.5227,
+      0.0
+     ],
+     "domains_predicted": [
+      5800,
+      0.0
+     ],
+     "domains_true": [
+      4224,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.8111,
+      0.0
+     ],
+     "mean_boundary_error": [
+      7.605,
+      0.0
+     ],
+     "mean_iou": [
+      0.8081,
+      0.0
+     ],
+     "ndo": [
+      0.7667,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5978,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.6207,
+      0.0
+     ],
+     "proportion_correct": [
+      0.6207,
+      0.0
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1415,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6768,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.3216,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2339,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5934,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1244,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.5307,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.7201,
+      0.0
+     ],
+     "domains_predicted": [
+      2999,
+      0.0
+     ],
+     "domains_true": [
+      2030,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.8051,
+      0.0
+     ],
+     "mean_boundary_error": [
+      10.709,
+      0.0
+     ],
+     "mean_iou": [
+      0.8029,
+      0.0
+     ],
+     "ndo": [
+      0.7236,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.6128,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.6307,
+      0.0
+     ],
+     "proportion_correct": [
+      0.6307,
+      0.0
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1708,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6632,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.3281,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2481,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5939,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      1,
+      0.0
+     ],
+     "correctly_parsed": [
+      1331,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.5351,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.623,
+      0.0
+     ],
+     "domains_predicted": [
+      3376,
+      0.0
+     ],
+     "domains_true": [
+      2408,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.791,
+      0.0
+     ],
+     "mean_boundary_error": [
+      9.519,
+      0.0
+     ],
+     "mean_iou": [
+      0.7866,
+      0.0
+     ],
+     "ndo": [
+      0.7608,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5527,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5649,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5649,
       0.0
      ]
     }
@@ -1110,6 +1702,302 @@
       0.3336,
       0.0
      ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      7560,
+      0.0
+     ],
+     "boundary_distance": [
+      0.4911,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2563,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2006,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5518,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      78,
+      0.0
+     ],
+     "correctly_parsed": [
+      4586,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.4548,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.7398,
+      0.0
+     ],
+     "domains_predicted": [
+      15505,
+      0.0
+     ],
+     "domains_true": [
+      10720,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7191,
+      0.0
+     ],
+     "mean_boundary_error": [
+      7.779,
+      0.0
+     ],
+     "mean_iou": [
+      0.7167,
+      0.0
+     ],
+     "ndo": [
+      0.6647,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4278,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4361,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4361,
+      0.0
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      3294,
+      0.0
+     ],
+     "boundary_distance": [
+      0.5318,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2254,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1662,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5114,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      33,
+      0.0
+     ],
+     "correctly_parsed": [
+      2001,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.5431,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.6354,
+      0.0
+     ],
+     "domains_predicted": [
+      6066,
+      0.0
+     ],
+     "domains_true": [
+      4203,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7479,
+      0.0
+     ],
+     "mean_boundary_error": [
+      8.041,
+      0.0
+     ],
+     "mean_iou": [
+      0.7458,
+      0.0
+     ],
+     "ndo": [
+      0.7036,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4761,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4965,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4965,
+      0.0
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1413,
+      0.0
+     ],
+     "boundary_distance": [
+      0.4423,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2094,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1513,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5107,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      43,
+      0.0
+     ],
+     "correctly_parsed": [
+      716,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.3609,
+      0.0
+     ],
+     "domain_count_mae": [
+      1.0042,
+      0.0
+     ],
+     "domains_predicted": [
+      3293,
+      0.0
+     ],
+     "domains_true": [
+      2028,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.6563,
+      0.0
+     ],
+     "mean_boundary_error": [
+      10.533,
+      0.0
+     ],
+     "mean_iou": [
+      0.6566,
+      0.0
+     ],
+     "ndo": [
+      0.5751,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.3531,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.3412,
+      0.0
+     ],
+     "proportion_correct": [
+      0.3412,
+      0.0
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1696,
+      0.0
+     ],
+     "boundary_distance": [
+      0.4803,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2371,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1742,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5497,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      7,
+      0.0
+     ],
+     "correctly_parsed": [
+      921,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.3998,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.8408,
+      0.0
+     ],
+     "domains_predicted": [
+      3714,
+      0.0
+     ],
+     "domains_true": [
+      2394,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.6954,
+      0.0
+     ],
+     "mean_boundary_error": [
+      8.917,
+      0.0
+     ],
+     "mean_iou": [
+      0.6938,
+      0.0
+     ],
+     "ndo": [
+      0.6643,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.3847,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.3715,
+      0.0
+     ],
+     "proportion_correct": [
+      0.3715,
+      0.0
+     ]
     }
    }
   },
@@ -1478,6 +2366,302 @@
      ],
      "proportion_correct": [
       0.3106,
+      0.0
+     ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      6797,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6254,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2998,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2356,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5768,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      5385,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.5776,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.7147,
+      0.0
+     ],
+     "domains_predicted": [
+      13980,
+      0.0
+     ],
+     "domains_true": [
+      9728,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7939,
+      0.0
+     ],
+     "mean_boundary_error": [
+      6.526,
+      0.0
+     ],
+     "mean_iou": [
+      0.7912,
+      0.0
+     ],
+     "ndo": [
+      0.7668,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5536,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.6099,
+      0.0
+     ],
+     "proportion_correct": [
+      0.6099,
+      0.0
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      2862,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6661,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2274,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1686,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5212,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      2043,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.5604,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.7355,
+      0.0
+     ],
+     "domains_predicted": [
+      5614,
+      0.0
+     ],
+     "domains_true": [
+      3701,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7973,
+      0.0
+     ],
+     "mean_boundary_error": [
+      6.278,
+      0.0
+     ],
+     "mean_iou": [
+      0.7951,
+      0.0
+     ],
+     "ndo": [
+      0.7802,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.552,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.6018,
+      0.0
+     ],
+     "proportion_correct": [
+      0.6018,
+      0.0
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1276,
+      0.0
+     ],
+     "boundary_distance": [
+      0.5693,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2135,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1449,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5616,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      810,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.4303,
+      0.0
+     ],
+     "domain_count_mae": [
+      1.2508,
+      0.0
+     ],
+     "domains_predicted": [
+      3355,
+      0.0
+     ],
+     "domains_true": [
+      1841,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7239,
+      0.0
+     ],
+     "mean_boundary_error": [
+      9.686,
+      0.0
+     ],
+     "mean_iou": [
+      0.7253,
+      0.0
+     ],
+     "ndo": [
+      0.6786,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.44,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4768,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4768,
+      0.0
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1591,
+      0.0
+     ],
+     "boundary_distance": [
+      0.5902,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2286,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1734,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5201,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1070,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.4815,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.9422,
+      0.0
+     ],
+     "domains_predicted": [
+      3615,
+      0.0
+     ],
+     "domains_true": [
+      2242,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7542,
+      0.0
+     ],
+     "mean_boundary_error": [
+      8.629,
+      0.0
+     ],
+     "mean_iou": [
+      0.7525,
+      0.0
+     ],
+     "ndo": [
+      0.7386,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4773,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5247,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5247,
       0.0
      ]
     }
@@ -1850,6 +3034,302 @@
       0.3148,
       0.0
      ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      6579,
+      0.0
+     ],
+     "boundary_distance": [
+      0.5412,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.3095,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2474,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5724,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      4960,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.6034,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.668,
+      0.0
+     ],
+     "domains_predicted": [
+      13224,
+      0.0
+     ],
+     "domains_true": [
+      9451,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7709,
+      0.0
+     ],
+     "mean_boundary_error": [
+      8.548,
+      0.0
+     ],
+     "mean_iou": [
+      0.7682,
+      0.0
+     ],
+     "ndo": [
+      0.7432,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5248,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5699,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5699,
+      0.0
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      2777,
+      0.0
+     ],
+     "boundary_distance": [
+      0.5642,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2472,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.187,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5193,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1880,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.6111,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.6316,
+      0.0
+     ],
+     "domains_predicted": [
+      5162,
+      0.0
+     ],
+     "domains_true": [
+      3602,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7713,
+      0.0
+     ],
+     "mean_boundary_error": [
+      8.893,
+      0.0
+     ],
+     "mean_iou": [
+      0.7688,
+      0.0
+     ],
+     "ndo": [
+      0.7562,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5219,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.563,
+      0.0
+     ],
+     "proportion_correct": [
+      0.563,
+      0.0
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1234,
+      0.0
+     ],
+     "boundary_distance": [
+      0.4953,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2263,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1563,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5539,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      741,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.4724,
+      0.0
+     ],
+     "domain_count_mae": [
+      1.1418,
+      0.0
+     ],
+     "domains_predicted": [
+      3118,
+      0.0
+     ],
+     "domains_true": [
+      1795,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.6997,
+      0.0
+     ],
+     "mean_boundary_error": [
+      11.774,
+      0.0
+     ],
+     "mean_iou": [
+      0.7007,
+      0.0
+     ],
+     "ndo": [
+      0.6543,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4128,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4401,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4401,
+      0.0
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1557,
+      0.0
+     ],
+     "boundary_distance": [
+      0.527,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2383,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1833,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5147,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1014,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.5145,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.8587,
+      0.0
+     ],
+     "domains_predicted": [
+      3400,
+      0.0
+     ],
+     "domains_true": [
+      2199,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7407,
+      0.0
+     ],
+     "mean_boundary_error": [
+      10.501,
+      0.0
+     ],
+     "mean_iou": [
+      0.7388,
+      0.0
+     ],
+     "ndo": [
+      0.7266,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4611,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5024,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5024,
+      0.0
+     ]
     }
    }
   },
@@ -2218,6 +3698,302 @@
      ],
      "proportion_correct": [
       0.2721,
+      0.0
+     ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      6114,
+      0.0
+     ],
+     "boundary_distance": [
+      0.5742,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.1404,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1257,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.4672,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      3925,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.3453,
+      0.0
+     ],
+     "domain_count_mae": [
+      1.2545,
+      0.0
+     ],
+     "domains_predicted": [
+      15369,
+      0.0
+     ],
+     "domains_true": [
+      8737,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7486,
+      0.0
+     ],
+     "mean_boundary_error": [
+      9.733,
+      0.0
+     ],
+     "mean_iou": [
+      0.7388,
+      0.0
+     ],
+     "ndo": [
+      0.7092,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4492,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5193,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5193,
+      0.0
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      2237,
+      0.0
+     ],
+     "boundary_distance": [
+      0.5361,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.096,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.0884,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.4634,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1222,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.2705,
+      0.0
+     ],
+     "domain_count_mae": [
+      1.3755,
+      0.0
+     ],
+     "domains_predicted": [
+      5767,
+      0.0
+     ],
+     "domains_true": [
+      2954,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7286,
+      0.0
+     ],
+     "mean_boundary_error": [
+      9.436,
+      0.0
+     ],
+     "mean_iou": [
+      0.7214,
+      0.0
+     ],
+     "ndo": [
+      0.6859,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4137,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4612,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4612,
+      0.0
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1169,
+      0.0
+     ],
+     "boundary_distance": [
+      0.4558,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.1081,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.0722,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5881,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      528,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.1694,
+      0.0
+     ],
+     "domain_count_mae": [
+      2.3995,
+      0.0
+     ],
+     "domains_predicted": [
+      4347,
+      0.0
+     ],
+     "domains_true": [
+      1616,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.6629,
+      0.0
+     ],
+     "mean_boundary_error": [
+      9.958,
+      0.0
+     ],
+     "mean_iou": [
+      0.6587,
+      0.0
+     ],
+     "ndo": [
+      0.5698,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.3267,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.3373,
+      0.0
+     ],
+     "proportion_correct": [
+      0.3373,
+      0.0
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1420,
+      0.0
+     ],
+     "boundary_distance": [
+      0.5019,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.1127,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.0958,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.4925,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      783,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.2613,
+      0.0
+     ],
+     "domain_count_mae": [
+      1.6606,
+      0.0
+     ],
+     "domains_predicted": [
+      4202,
+      0.0
+     ],
+     "domains_true": [
+      2000,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7128,
+      0.0
+     ],
+     "mean_boundary_error": [
+      11.453,
+      0.0
+     ],
+     "mean_iou": [
+      0.7054,
+      0.0
+     ],
+     "ndo": [
+      0.6514,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.3915,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4337,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4337,
       0.0
      ]
     }
@@ -2590,6 +4366,302 @@
       0.076,
       0.0
      ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      7978,
+      0.0
+     ],
+     "boundary_distance": [
+      0.7824,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.1586,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2027,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.2308,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      5389,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.6399,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.4787,
+      0.0
+     ],
+     "domains_predicted": [
+      12494,
+      0.0
+     ],
+     "domains_true": [
+      11343,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7741,
+      0.0
+     ],
+     "mean_boundary_error": [
+      22.435,
+      0.0
+     ],
+     "mean_iou": [
+      0.7614,
+      0.0
+     ],
+     "ndo": [
+      0.7712,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4751,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5878,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5878,
+      0.0
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      3369,
+      0.0
+     ],
+     "boundary_distance": [
+      0.8099,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.111,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1443,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.1821,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      2222,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.672,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.415,
+      0.0
+     ],
+     "domains_predicted": [
+      4865,
+      0.0
+     ],
+     "domains_true": [
+      4305,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7917,
+      0.0
+     ],
+     "mean_boundary_error": [
+      19.543,
+      0.0
+     ],
+     "mean_iou": [
+      0.7817,
+      0.0
+     ],
+     "ndo": [
+      0.7909,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5161,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.6168,
+      0.0
+     ],
+     "proportion_correct": [
+      0.6168,
+      0.0
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1453,
+      0.0
+     ],
+     "boundary_distance": [
+      0.7575,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.0519,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.0953,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.1048,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      711,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.5884,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.5712,
+      0.0
+     ],
+     "domains_predicted": [
+      2251,
+      0.0
+     ],
+     "domains_true": [
+      2071,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7001,
+      0.0
+     ],
+     "mean_boundary_error": [
+      43.998,
+      0.0
+     ],
+     "mean_iou": [
+      0.6863,
+      0.0
+     ],
+     "ndo": [
+      0.7042,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.3433,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4558,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4558,
+      0.0
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1749,
+      0.0
+     ],
+     "boundary_distance": [
+      0.7651,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.0886,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1322,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.1543,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1014,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.6123,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.514,
+      0.0
+     ],
+     "domains_predicted": [
+      2782,
+      0.0
+     ],
+     "domains_true": [
+      2461,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7388,
+      0.0
+     ],
+     "mean_boundary_error": [
+      30.338,
+      0.0
+     ],
+     "mean_iou": [
+      0.724,
+      0.0
+     ],
+     "ndo": [
+      0.7423,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.412,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5267,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5267,
+      0.0
+     ]
     }
    }
   },
@@ -2958,6 +5030,302 @@
      ],
      "proportion_correct": [
       0.1916,
+      0.0
+     ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      7978,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6637,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2118,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1548,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.596,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      5268,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.3877,
+      0.0
+     ],
+     "domain_count_mae": [
+      1.5165,
+      0.0
+     ],
+     "domains_predicted": [
+      23270,
+      0.0
+     ],
+     "domains_true": [
+      11343,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7301,
+      0.0
+     ],
+     "mean_boundary_error": [
+      8.396,
+      0.0
+     ],
+     "mean_iou": [
+      0.7328,
+      0.0
+     ],
+     "ndo": [
+      0.6709,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4644,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5028,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5028,
+      0.0
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      3369,
+      0.0
+     ],
+     "boundary_distance": [
+      0.673,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.1574,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.1109,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5464,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1947,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.3966,
+      0.0
+     ],
+     "domain_count_mae": [
+      1.4725,
+      0.0
+     ],
+     "domains_predicted": [
+      9214,
+      0.0
+     ],
+     "domains_true": [
+      4305,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7206,
+      0.0
+     ],
+     "mean_boundary_error": [
+      7.85,
+      0.0
+     ],
+     "mean_iou": [
+      0.7232,
+      0.0
+     ],
+     "ndo": [
+      0.663,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4523,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4882,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4882,
+      0.0
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1453,
+      0.0
+     ],
+     "boundary_distance": [
+      0.5886,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.1526,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.0996,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5963,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      745,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.2443,
+      0.0
+     ],
+     "domain_count_mae": [
+      2.5767,
+      0.0
+     ],
+     "domains_predicted": [
+      5803,
+      0.0
+     ],
+     "domains_true": [
+      2071,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.6584,
+      0.0
+     ],
+     "mean_boundary_error": [
+      10.857,
+      0.0
+     ],
+     "mean_iou": [
+      0.6653,
+      0.0
+     ],
+     "ndo": [
+      0.5594,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.3597,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.3729,
+      0.0
+     ],
+     "proportion_correct": [
+      0.3729,
+      0.0
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1749,
+      0.0
+     ],
+     "boundary_distance": [
+      0.607,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.1859,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.13,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5735,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      964,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.283,
+      0.0
+     ],
+     "domain_count_mae": [
+      1.8491,
+      0.0
+     ],
+     "domains_predicted": [
+      5659,
+      0.0
+     ],
+     "domains_true": [
+      2461,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.6849,
+      0.0
+     ],
+     "mean_boundary_error": [
+      11.237,
+      0.0
+     ],
+     "mean_iou": [
+      0.6892,
+      0.0
+     ],
+     "ndo": [
+      0.6125,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.3917,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.4078,
+      0.0
+     ],
+     "proportion_correct": [
+      0.4078,
       0.0
      ]
     }
@@ -3330,6 +5698,302 @@
       0.3533,
       0.0
      ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      7978,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6869,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.3528,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.3058,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5411,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      6892,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.6856,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.4056,
+      0.0
+     ],
+     "domains_predicted": [
+      13507,
+      0.0
+     ],
+     "domains_true": [
+      11343,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.8271,
+      0.0
+     ],
+     "mean_boundary_error": [
+      11.179,
+      0.0
+     ],
+     "mean_iou": [
+      0.8224,
+      0.0
+     ],
+     "ndo": [
+      0.8093,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.6076,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.6755,
+      0.0
+     ],
+     "proportion_correct": [
+      0.6755,
+      0.0
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      3369,
+      0.0
+     ],
+     "boundary_distance": [
+      0.7018,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.306,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2544,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.4928,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      2772,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.7136,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.3452,
+      0.0
+     ],
+     "domains_predicted": [
+      5146,
+      0.0
+     ],
+     "domains_true": [
+      4305,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.8377,
+      0.0
+     ],
+     "mean_boundary_error": [
+      9.796,
+      0.0
+     ],
+     "mean_iou": [
+      0.834,
+      0.0
+     ],
+     "ndo": [
+      0.8251,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.6439,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.7032,
+      0.0
+     ],
+     "proportion_correct": [
+      0.7032,
+      0.0
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1453,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6483,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.2837,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2357,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.4653,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1098,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.6552,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.4756,
+      0.0
+     ],
+     "domains_predicted": [
+      2512,
+      0.0
+     ],
+     "domains_true": [
+      2071,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7803,
+      0.0
+     ],
+     "mean_boundary_error": [
+      25.174,
+      0.0
+     ],
+     "mean_iou": [
+      0.7733,
+      0.0
+     ],
+     "ndo": [
+      0.7686,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5302,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5967,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5967,
+      0.0
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1749,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6486,
+      0.0
+     ],
+     "boundary_mcc_20": [
+      0.337,
+      0.0
+     ],
+     "boundary_precision_20": [
+      0.2846,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.5213,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1410,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.6798,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.4202,
+      0.0
+     ],
+     "domains_predicted": [
+      2988,
+      0.0
+     ],
+     "domains_true": [
+      2461,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.8059,
+      0.0
+     ],
+     "mean_boundary_error": [
+      14.43,
+      0.0
+     ],
+     "mean_iou": [
+      0.7999,
+      0.0
+     ],
+     "ndo": [
+      0.7947,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.5729,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.6267,
+      0.0
+     ],
+     "proportion_correct": [
+      0.6267,
+      0.0
+     ]
     }
    }
   },
@@ -3700,6 +6364,302 @@
       0.3269,
       0.0195
      ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      7978,
+      0.0
+     ],
+     "boundary_distance": [
+      0.6959,
+      0.0079
+     ],
+     "boundary_mcc_20": [
+      0.3471,
+      0.0175
+     ],
+     "boundary_precision_20": [
+      0.3329,
+      0.003
+     ],
+     "boundary_recall_20": [
+      0.4731,
+      0.0484
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      6846.5,
+      156.2706
+     ],
+     "domain_count_exact": [
+      0.7072,
+      0.0093
+     ],
+     "domain_count_mae": [
+      0.373,
+      0.0028
+     ],
+     "domains_predicted": [
+      12533.5,
+      597.5052
+     ],
+     "domains_true": [
+      11343,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.8256,
+      0.0041
+     ],
+     "mean_boundary_error": [
+      14.2765,
+      3.2958
+     ],
+     "mean_iou": [
+      0.8181,
+      0.0059
+     ],
+     "ndo": [
+      0.8148,
+      0.0004
+     ],
+     "pct_correct_at_080": [
+      0.6036,
+      0.0138
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.6841,
+      0.0062
+     ],
+     "proportion_correct": [
+      0.6841,
+      0.0062
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      3369,
+      0.0
+     ],
+     "boundary_distance": [
+      0.72,
+      0.0103
+     ],
+     "boundary_mcc_20": [
+      0.3072,
+      0.0221
+     ],
+     "boundary_precision_20": [
+      0.2891,
+      0.0069
+     ],
+     "boundary_recall_20": [
+      0.4232,
+      0.0436
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      2824,
+      15.5563
+     ],
+     "domain_count_exact": [
+      0.7573,
+      0.0073
+     ],
+     "domain_count_mae": [
+      0.2925,
+      0.004
+     ],
+     "domains_predicted": [
+      4755.5,
+      159.099
+     ],
+     "domains_true": [
+      4305,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.8477,
+      0.0006
+     ],
+     "mean_boundary_error": [
+      12.1645,
+      1.4446
+     ],
+     "mean_iou": [
+      0.8419,
+      0.0004
+     ],
+     "ndo": [
+      0.8398,
+      0.0046
+     ],
+     "pct_correct_at_080": [
+      0.656,
+      0.0036
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.7341,
+      0.0042
+     ],
+     "proportion_correct": [
+      0.7341,
+      0.0042
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1453,
+      0.0
+     ],
+     "boundary_distance": [
+      0.7014,
+      0.0165
+     ],
+     "boundary_mcc_20": [
+      0.3029,
+      0.0042
+     ],
+     "boundary_precision_20": [
+      0.3065,
+      0.0206
+     ],
+     "boundary_recall_20": [
+      0.3793,
+      0.0413
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1138.5,
+      6.364
+     ],
+     "domain_count_exact": [
+      0.7299,
+      0.0122
+     ],
+     "domain_count_mae": [
+      0.3397,
+      0.018
+     ],
+     "domains_predicted": [
+      2161.5,
+      152.028
+     ],
+     "domains_true": [
+      2071,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.796,
+      0.0031
+     ],
+     "mean_boundary_error": [
+      26.688,
+      4.4562
+     ],
+     "mean_iou": [
+      0.785,
+      0.0064
+     ],
+     "ndo": [
+      0.799,
+      0.0057
+     ],
+     "pct_correct_at_080": [
+      0.5497,
+      0.003
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.6446,
+      0.0065
+     ],
+     "proportion_correct": [
+      0.6446,
+      0.0065
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1749,
+      0.0
+     ],
+     "boundary_distance": [
+      0.671,
+      0.0096
+     ],
+     "boundary_mcc_20": [
+      0.3448,
+      0.0296
+     ],
+     "boundary_precision_20": [
+      0.3212,
+      0.0103
+     ],
+     "boundary_recall_20": [
+      0.4688,
+      0.0556
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      1446,
+      38.1838
+     ],
+     "domain_count_exact": [
+      0.7332,
+      0.0045
+     ],
+     "domain_count_mae": [
+      0.3399,
+      0.0093
+     ],
+     "domains_predicted": [
+      2764.5,
+      122.3295
+     ],
+     "domains_true": [
+      2461,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.8161,
+      0.0036
+     ],
+     "mean_boundary_error": [
+      16.3285,
+      2.6128
+     ],
+     "mean_iou": [
+      0.8069,
+      0.0054
+     ],
+     "ndo": [
+      0.8118,
+      0.0004
+     ],
+     "pct_correct_at_080": [
+      0.5876,
+      0.0155
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.655,
+      0.0054
+     ],
+     "proportion_correct": [
+      0.655,
+      0.0054
+     ]
     }
    }
   },
@@ -4032,6 +6992,270 @@
      ],
      "proportion_correct": [
       0.0377,
+      0.0
+     ]
+    },
+    "identity:>=90%": {
+     "chains": [
+      7978,
+      0.0
+     ],
+     "boundary_distance": [
+      0.8384,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.0,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      4648,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.7269,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.4218,
+      0.0
+     ],
+     "domains_predicted": [
+      7978,
+      0.0
+     ],
+     "domains_true": [
+      11343,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7282,
+      0.0
+     ],
+     "mean_boundary_error": [
+      42.208,
+      0.0
+     ],
+     "mean_iou": [
+      0.7073,
+      0.0
+     ],
+     "ndo": [
+      0.7966,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.4098,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5792,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5792,
+      0.0
+     ]
+    },
+    "identity:50-90%": {
+     "chains": [
+      3369,
+      0.0
+     ],
+     "boundary_distance": [
+      0.8732,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.0,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      2187,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.8103,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.2778,
+      0.0
+     ],
+     "domains_predicted": [
+      3369,
+      0.0
+     ],
+     "domains_true": [
+      4305,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7791,
+      0.0
+     ],
+     "mean_boundary_error": [
+      33.096,
+      0.0
+     ],
+     "mean_iou": [
+      0.7631,
+      0.0
+     ],
+     "ndo": [
+      0.8352,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.508,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.6471,
+      0.0
+     ],
+     "proportion_correct": [
+      0.6471,
+      0.0
+     ]
+    },
+    "identity:<30%": {
+     "chains": [
+      1453,
+      0.0
+     ],
+     "boundary_distance": [
+      0.819,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.0,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      740,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.7323,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.4253,
+      0.0
+     ],
+     "domains_predicted": [
+      1453,
+      0.0
+     ],
+     "domains_true": [
+      2071,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.6905,
+      0.0
+     ],
+     "mean_boundary_error": [
+      66.353,
+      0.0
+     ],
+     "mean_iou": [
+      0.6703,
+      0.0
+     ],
+     "ndo": [
+      0.7536,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.3573,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5052,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5052,
+      0.0
+     ]
+    },
+    "identity:30-50%": {
+     "chains": [
+      1749,
+      0.0
+     ],
+     "boundary_distance": [
+      0.8261,
+      0.0
+     ],
+     "boundary_recall_20": [
+      0.0,
+      0.0
+     ],
+     "chains_with_no_prediction": [
+      0,
+      0.0
+     ],
+     "correctly_parsed": [
+      984,
+      0.0
+     ],
+     "domain_count_exact": [
+      0.7318,
+      0.0
+     ],
+     "domain_count_mae": [
+      0.4071,
+      0.0
+     ],
+     "domains_predicted": [
+      1749,
+      0.0
+     ],
+     "domains_true": [
+      2461,
+      0.0
+     ],
+     "iou_length_weighted": [
+      0.7209,
+      0.0
+     ],
+     "mean_boundary_error": [
+      50.119,
+      0.0
+     ],
+     "mean_iou": [
+      0.6982,
+      0.0
+     ],
+     "ndo": [
+      0.7865,
+      0.0
+     ],
+     "pct_correct_at_080": [
+      0.3998,
+      0.0
+     ],
+     "pct_correct_at_080_per_chain": [
+      0.5597,
+      0.0
+     ],
+     "proportion_correct": [
+      0.5597,
       0.0
      ]
     }

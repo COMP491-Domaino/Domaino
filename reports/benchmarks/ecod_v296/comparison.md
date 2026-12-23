@@ -76,3 +76,63 @@ Ground truth: ECOD, PDB entries deposited after every method's training data. A 
 | Domaino T4.6 | sequence | 1 | 13688 | 0.831 | 0.834 | 0.819 | 0.645 | 0.702 | 21695 | 17635 |
 | Domaino time-split | sequence | 2 | 13688 | 0.835 ± 0.003 | 0.841 ± 0.001 | 0.832 ± 0.003 | 0.655 ± 0.008 | 0.742 ± 0.010 | 20145 ± 723 | 17635 |
 | One domain per chain | none | 1 | 13688 | 0.745 | 0.762 | 0.823 | 0.483 | 0.784 | 13688 | 17635 |
+
+## identity <30%
+| Method | Input | Runs | Chains | IoU | IoU (length-weighted) | NDO | Domains correct | Domain count exact | Domains predicted | Domains true |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Chainsaw | structure | 1 | 1415 | 0.731 | 0.734 | 0.665 | 0.530 | 0.580 | 2724 | 2030 |
+| Chainsaw (no post-processing) | structure | 1 | 1415 | 0.803 | 0.805 | 0.724 | 0.613 | 0.531 | 2999 | 2030 |
+| Merizo | structure | 1 | 1413 | 0.657 | 0.656 | 0.575 | 0.353 | 0.361 | 3293 | 2028 |
+| UniDoc | structure | 1 | 1276 | 0.725 | 0.724 | 0.679 | 0.440 | 0.430 | 3355 | 1841 |
+| UniDoc (Merizo-trimmed, as TED) | structure | 1 | 1234 | 0.701 | 0.700 | 0.654 | 0.413 | 0.472 | 3118 | 1795 |
+| AFragmenter | structure | 1 | 1169 | 0.659 | 0.663 | 0.570 | 0.327 | 0.169 | 4347 | 1616 |
+| DeepDom | sequence | 1 | 1453 | 0.686 | 0.700 | 0.704 | 0.343 | 0.588 | 2251 | 2071 |
+| DCTdomain | sequence | 1 | 1453 | 0.665 | 0.658 | 0.559 | 0.360 | 0.244 | 5803 | 2071 |
+| Domaino T4.6 | sequence | 1 | 1453 | 0.773 | 0.780 | 0.769 | 0.530 | 0.655 | 2512 | 2071 |
+| Domaino time-split | sequence | 2 | 1453 | 0.785 ± 0.006 | 0.796 ± 0.003 | 0.799 ± 0.006 | 0.550 ± 0.003 | 0.730 ± 0.012 | 2162 ± 152 | 2071 |
+| One domain per chain | none | 1 | 1453 | 0.670 | 0.691 | 0.754 | 0.357 | 0.732 | 1453 | 2071 |
+
+## identity 30-50%
+| Method | Input | Runs | Chains | IoU | IoU (length-weighted) | NDO | Domains correct | Domain count exact | Domains predicted | Domains true |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Chainsaw | structure | 1 | 1708 | 0.715 | 0.720 | 0.693 | 0.473 | 0.579 | 3075 | 2408 |
+| Chainsaw (no post-processing) | structure | 1 | 1708 | 0.787 | 0.791 | 0.761 | 0.553 | 0.535 | 3376 | 2408 |
+| Merizo | structure | 1 | 1696 | 0.694 | 0.695 | 0.664 | 0.385 | 0.400 | 3714 | 2394 |
+| UniDoc | structure | 1 | 1591 | 0.752 | 0.754 | 0.739 | 0.477 | 0.481 | 3615 | 2242 |
+| UniDoc (Merizo-trimmed, as TED) | structure | 1 | 1557 | 0.739 | 0.741 | 0.727 | 0.461 | 0.514 | 3400 | 2199 |
+| AFragmenter | structure | 1 | 1420 | 0.705 | 0.713 | 0.651 | 0.392 | 0.261 | 4202 | 2000 |
+| DeepDom | sequence | 1 | 1749 | 0.724 | 0.739 | 0.742 | 0.412 | 0.612 | 2782 | 2461 |
+| DCTdomain | sequence | 1 | 1749 | 0.689 | 0.685 | 0.613 | 0.392 | 0.283 | 5659 | 2461 |
+| Domaino T4.6 | sequence | 1 | 1749 | 0.800 | 0.806 | 0.795 | 0.573 | 0.680 | 2988 | 2461 |
+| Domaino time-split | sequence | 2 | 1749 | 0.807 ± 0.005 | 0.816 ± 0.004 | 0.812 ± 0.000 | 0.588 ± 0.015 | 0.733 ± 0.004 | 2764 ± 122 | 2461 |
+| One domain per chain | none | 1 | 1749 | 0.698 | 0.721 | 0.786 | 0.400 | 0.732 | 1749 | 2461 |
+
+## identity 50-90%
+| Method | Input | Runs | Chains | IoU | IoU (length-weighted) | NDO | Domains correct | Domain count exact | Domains predicted | Domains true |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Chainsaw | structure | 1 | 3310 | 0.735 | 0.738 | 0.702 | 0.514 | 0.663 | 5281 | 4224 |
+| Chainsaw (no post-processing) | structure | 1 | 3310 | 0.808 | 0.811 | 0.767 | 0.598 | 0.617 | 5800 | 4224 |
+| Merizo | structure | 1 | 3294 | 0.746 | 0.748 | 0.704 | 0.476 | 0.543 | 6066 | 4203 |
+| UniDoc | structure | 1 | 2862 | 0.795 | 0.797 | 0.780 | 0.552 | 0.560 | 5614 | 3701 |
+| UniDoc (Merizo-trimmed, as TED) | structure | 1 | 2777 | 0.769 | 0.771 | 0.756 | 0.522 | 0.611 | 5162 | 3602 |
+| AFragmenter | structure | 1 | 2237 | 0.721 | 0.729 | 0.686 | 0.414 | 0.271 | 5767 | 2954 |
+| DeepDom | sequence | 1 | 3369 | 0.782 | 0.792 | 0.791 | 0.516 | 0.672 | 4865 | 4305 |
+| DCTdomain | sequence | 1 | 3369 | 0.723 | 0.721 | 0.663 | 0.452 | 0.397 | 9214 | 4305 |
+| Domaino T4.6 | sequence | 1 | 3369 | 0.834 | 0.838 | 0.825 | 0.644 | 0.714 | 5146 | 4305 |
+| Domaino time-split | sequence | 2 | 3369 | 0.842 ± 0.000 | 0.848 ± 0.001 | 0.840 ± 0.005 | 0.656 ± 0.004 | 0.757 ± 0.007 | 4756 ± 159 | 4305 |
+| One domain per chain | none | 1 | 3369 | 0.763 | 0.779 | 0.835 | 0.508 | 0.810 | 3369 | 4305 |
+
+## identity >=90%
+| Method | Input | Runs | Chains | IoU | IoU (length-weighted) | NDO | Domains correct | Domain count exact | Domains predicted | Domains true |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Chainsaw | structure | 1 | 7653 | 0.710 | 0.715 | 0.668 | 0.462 | 0.625 | 13189 | 10863 |
+| Chainsaw (no post-processing) | structure | 1 | 7653 | 0.801 | 0.805 | 0.752 | 0.576 | 0.610 | 14266 | 10863 |
+| Merizo | structure | 1 | 7560 | 0.717 | 0.719 | 0.665 | 0.428 | 0.455 | 15505 | 10720 |
+| UniDoc | structure | 1 | 6797 | 0.791 | 0.794 | 0.767 | 0.554 | 0.578 | 13980 | 9728 |
+| UniDoc (Merizo-trimmed, as TED) | structure | 1 | 6579 | 0.768 | 0.771 | 0.743 | 0.525 | 0.603 | 13224 | 9451 |
+| AFragmenter | structure | 1 | 6114 | 0.739 | 0.749 | 0.709 | 0.449 | 0.345 | 15369 | 8737 |
+| DeepDom | sequence | 1 | 7978 | 0.761 | 0.774 | 0.771 | 0.475 | 0.640 | 12494 | 11343 |
+| DCTdomain | sequence | 1 | 7978 | 0.733 | 0.730 | 0.671 | 0.464 | 0.388 | 23270 | 11343 |
+| Domaino T4.6 | sequence | 1 | 7978 | 0.822 | 0.827 | 0.809 | 0.608 | 0.686 | 13507 | 11343 |
+| Domaino time-split | sequence | 2 | 7978 | 0.818 ± 0.006 | 0.826 ± 0.004 | 0.815 ± 0.000 | 0.604 ± 0.014 | 0.707 ± 0.009 | 12534 ± 598 | 11343 |
+| One domain per chain | none | 1 | 7978 | 0.707 | 0.728 | 0.797 | 0.410 | 0.727 | 7978 | 11343 |
