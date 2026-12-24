@@ -229,6 +229,12 @@ warning. End to end, 536-residue c-Src answers in about 10 seconds on 8 CPU
 threads, including the lookup; one prediction runs at startup so the first
 visitor does not wait for ESM-2's weights to load.
 
+The same service runs in public as a Hugging Face Space at
+<https://erkmenerken-domaino.hf.space>, assembled from this repository by
+`deploy/huggingface/build_space.sh`. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+for how to deploy it, what the Space needs that is not obvious, and the network
+caveat on campus.
+
 To train your own variant from the released pretraining checkpoint, see
 [Training other configurations](#training-other-configurations).
 
@@ -243,7 +249,8 @@ data/
   raw/              downloaded source releases                (git-ignored)
   processed/        records, embedding caches, checkpoints    (git-ignored)
   manifests/        split lists, audit reports, data cards    (tracked)
-docs/               API contract and user flow (work package 4)
+deploy/huggingface/ builds the public Hugging Face Space from this repository
+docs/               API contract, user flow (work package 4), deployment
 references/         proposal and background papers
 reports/            experiment records and benchmark results  (tracked)
 scripts/            download, verification and Slurm job scripts

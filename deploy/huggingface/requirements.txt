@@ -1,0 +1,11 @@
+# CPU-only torch: the GPU build is ~2 GB larger and a free Space has no GPU.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.4.1
+fair-esm==2.0.0
+numpy<2
+# Not optional: the service validates every response it emits against the
+# published API schema before sending it, so without this each endpoint raises
+# ModuleNotFoundError and returns 500 while the server itself looks healthy.
+# The import is inside Contract.validator(), which is why startup still
+# succeeds without it.
+jsonschema==4.26.0
