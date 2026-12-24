@@ -37,3 +37,11 @@ wandb/
 # UniDoc_struct shells out to ./stride, which writes pdb_ss into whatever
 # directory it was started from.
 pdb_ss
+
+# Poster figures: PyMOL renders and the .pml scripts that produce them, rebuilt
+# by scripts/poster/render_domains.py from the records and the benchmark
+# structures. The numbers behind them are in reports/poster/legend.json, which
+# is tracked; the QR code is tracked too, being the asset that goes to print.
+reports/poster/*-reference.png
+reports/poster/*-domaino.png
+reports/poster/*.pml

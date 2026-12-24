@@ -79,10 +79,12 @@ benchmark of \num{14549} chains from PDB entries deposited after the training
 data of every method compared, with ECOD rather than CATH as the reference
 classification, and we stratify every result by the maximum sequence identity
 between the benchmark chain and each method's own training data. Domaino reaches
-a mean intersection over union of \num{0.818}, against \num{0.780} for UniDoc,
-\num{0.719} for Chainsaw and \num{0.715} for Merizo, while reading no
-experimental structure; in the subset below 30\% identity to our training data
-the margin widens. For classification we find that nearest-neighbour retrieval
+a mean intersection over union of \num{0.818}, against \num{0.801} for Chainsaw,
+\num{0.780} for UniDoc and \num{0.715} for Merizo, while reading no experimental
+structure; the best previously published method that also reads only a sequence
+reaches \num{0.754}. Chainsaw remains ahead on multi-domain and discontinuous
+chains, where experimental coordinates carry information a sequence model must
+infer. For classification we find that nearest-neighbour retrieval
 in the model's own feature space assigns the correct homologous superfamily to
 \num{98.4}\% of domains, against \num{92.2}\% for a trained hierarchical
 classifier over the same features, with the advantage concentrated in the
@@ -159,9 +161,11 @@ circularity above: ECOD provides the reference classification, the benchmark is
 restricted to PDB entries deposited after the training data of every method
 compared, and every result is stratified by sequence identity to each method's
 own training set, because a date cut-off alone does not make a chain novel.
-Third, we report the resulting comparison against four current parsers and a
+Third, we report the resulting comparison against six published parsers and a
 non-trivial baseline, together with the measurements that qualify it, including
-the two chain categories in which structure-based methods remain ahead.
+the two chain categories in which structure-based methods remain ahead and the
+configuration error that, left uncorrected, would have understated the strongest
+of those parsers.
 
 % ===========================================================================
 \section{Materials and methods}
@@ -382,92 +386,185 @@ with Chainsaw.
 \subsection{Domain segmentation accuracy}
 \label{sec:segmentation}
 
-Table~\ref{tab:main} reports every method on the \num{14549} chain benchmark.
-Domaino attains a mean intersection over union of \num{0.818} reading sequence
-and, where available, a predicted structure. The best structure-based method,
-UniDoc, reaches \num{0.780}; Chainsaw reaches \num{0.719} and Merizo
-\num{0.715}, the latter not separating from the one-domain baseline at
-\num{0.715}. AFragmenter, which clusters predicted aligned error without
-training, reaches \num{0.722}.
+Before reporting the comparison we must record how Chainsaw was configured,
+because its command-line defaults are not the configuration its published
+results were produced with. By default it trims every predicted domain back to
+its outermost secondary-structure residue and discards domains that are short,
+largely disordered, or built from fewer than two secondary-structure elements;
+the predictions distributed with the method were generated with that stage
+disabled. The difference is not cosmetic. Scored on our benchmark, Chainsaw
+reaches \num{0.719} under its defaults and \num{0.801} with post-processing
+disabled. We found this by re-scoring Chainsaw's own released CATH1363
+predictions under our metric and comparing them against our re-run of the
+method on the same structures: the released predictions scored \num{0.871}
+against \num{0.767} for our default-configuration re-run, and \num{12}\% of
+chains differed in domain count. We therefore report Chainsaw with
+post-processing disabled throughout, which is both its published configuration
+and its stronger one, and give the default figure in Table~\ref{tab:main} so
+that the two are not conflated. We record it because a comparison that took the
+defaults at face value---as ours initially did---would understate a competitor
+by \num{0.082}, which is more than the margin separating the leading methods on
+this benchmark.
 
-Methods differ in how many chains they answered, and the differences are not
-negligible: UniDoc terminated abnormally on approximately 11\% of structures and
-AFragmenter requires an AlphaFold model of the exact chain, which \num{3609}
-benchmark chains lack. To establish that the ranking is not an artefact of
-which chains each method happened to answer, we rescored all methods on the
-\num{8932} chains answered by every one of them. The ordering is unchanged;
-UniDoc loses \num{0.012} and Chainsaw gains \num{0.016}, so the chains UniDoc
-failed on were ones Chainsaw handled comparatively well, but the gap between
-them remains large.
+Table~\ref{tab:main} reports every method on the \num{14549} chain benchmark.
+Domaino attains a mean intersection over union of \num{0.818}, the highest of
+any method, reading sequence and, where available, a predicted structure.
+Chainsaw in its published configuration is second at \num{0.801} and UniDoc
+third at \num{0.780}. The best previously published method that reads only a
+sequence, DeepDom, reaches \num{0.754}.
+
+The one-domain baseline is the essential reading aid for this table. Because
+\num{10873} of the \num{14549} benchmark chains carry a single ECOD domain, a
+method that never cuts anything scores \num{0.715}. Merizo (\num{0.715}),
+Chainsaw under its defaults (\num{0.719}), DCTdomain (\num{0.719}) and
+AFragmenter (\num{0.722}) all fall within \num{0.01} of that figure, so on this
+benchmark intersection over union alone does not establish that a method parses
+at all. The ``domains correct'' column, which requires a predicted domain to
+overlap a true one by at least \num{0.8}, separates the methods more sharply and
+should be read alongside it.
 
 \begin{table}[t]
 \centering
 \caption{Domain segmentation on the ECOD benchmark. ``Answered'' is the number
 of the \num{14549} chains for which the method returned a parse; ``matched''
-restricts all methods to the \num{8932} chains every method answered. Domaino
-figures are the mean over two independently seeded models, with the standard
-deviation where applicable.}
+restricts every method to the \num{9150} chains all of them answered. Chainsaw
+appears twice: in the configuration its published predictions were made with,
+and under its command-line defaults. Rows carrying a standard deviation are the
+mean over two independently seeded models.}
 \label{tab:main}
 \begin{tabular}{llcccc}
 \toprule
 Method & Input & Answered & IoU & IoU (matched) & Domains correct \\
 \midrule
+\multicolumn{6}{l}{\emph{Sequence input}} \\
 \textbf{Domaino} (this work) & sequence $+$ predicted structure & \num{14549} & \textbf{0.818} & \textbf{0.811} & \textbf{0.603} \\
+Domaino, time-split & sequence $+$ predicted structure & \num{14549} & 0.819 $\pm$ 0.005 & 0.812 $\pm$ 0.005 & 0.607 $\pm$ 0.011 \\
 Domaino, dataset~v6 & sequence $+$ predicted structure & \num{14549} & \vsixEcod{} & --- & --- \\
-UniDoc & experimental structure & \num{12526} & 0.780 & 0.768 & 0.531 \\
+DeepDom & sequence & \num{14549} & 0.754 & 0.738 & 0.463 \\
+DCTdomain & sequence & \num{14549} & 0.719 & 0.706 & 0.442 \\
+\midrule
+\multicolumn{6}{l}{\emph{Structure input}} \\
+Chainsaw & experimental structure & \num{14086} & 0.801 & 0.807 & 0.582 \\
+UniDoc & experimental structure & \num{12526} & 0.780 & 0.769 & 0.531 \\
 UniDoc (Merizo-trimmed) & experimental structure & \num{12147} & 0.758 & 0.747 & 0.504 \\
-AFragmenter & predicted aligned error & \num{10940} & 0.722 & 0.727 & 0.422 \\
-Chainsaw & experimental structure & \num{14086} & 0.719 & 0.735 & 0.482 \\
-Merizo & experimental structure & \num{13963} & 0.715 & 0.714 & 0.425 \\
-One domain per chain & --- & \num{14549} & 0.715 & 0.722 & 0.424 \\
+AFragmenter & predicted aligned error & \num{10940} & 0.722 & 0.726 & 0.422 \\
+Chainsaw (default flags) & experimental structure & \num{14086} & 0.719 & 0.717 & 0.475 \\
+Merizo & experimental structure & \num{13963} & 0.715 & 0.715 & 0.425 \\
+\midrule
+One domain per chain & --- & \num{14549} & 0.715 & 0.720 & 0.424 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-A result that deserves emphasis concerns the TED pipeline. Of its three
-constituent parsers, UniDoc is by a clear margin the strongest on this
-benchmark, and Merizo the weakest. TED does not run UniDoc on the raw chain but
-on the structure after Merizo has removed the residues it considers
-non-domain~\citep{lau2024encyclopedia}. Running UniDoc both ways, we find that
-this preprocessing costs \num{0.022} intersection over union
-(\num{0.780} to \num{0.758}), that is, the pipeline step reduces rather than
-improves the accuracy of its strongest component on these chains.
+Methods differ in how many chains they answered, and the differences are not
+negligible: UniDoc terminated abnormally on approximately \num{11}\% of
+structures, AFragmenter requires an AlphaFold model of the exact chain, which
+\num{3609} benchmark chains lack, and Merizo skipped \num{120}. Restricting
+every method to the \num{9150} chains all of them answered leaves the ordering
+unchanged but compresses the top of it: Domaino and Chainsaw move to
+\num{0.811} and \num{0.807}, a gap of \num{0.004} where the full benchmark shows
+\num{0.017}. A substantial part of Domaino's aggregate margin therefore reflects
+that it returns a parse for every chain rather than a uniformly higher accuracy
+on the chains Chainsaw also answers. We regard the matched column as the fairer
+head-to-head figure and the full column as the more realistic one, since
+declining to answer is itself a cost to a user. Section~\ref{sec:groups} reports
+the categories in which the two methods separate, and the separation does not
+run in our favour throughout.
+
+Among methods that read only a sequence the margin is unambiguous, and the two
+published alternatives fail in opposite directions in a way the intersection
+over union column alone obscures. DeepDom under-segments, predicting \num{7841}
+domains where \num{9307} exist on multidomain chains; on single-domain chains
+its \num{0.848} is below the \num{0.879} obtained by predicting one domain and
+stopping. DCTdomain over-segments heavily, returning \num{43946} domains against
+\num{20180} true across the benchmark, so what multidomain accuracy it has is
+bought by cutting almost everything: its domain-count accuracy is \num{0.363}
+against Domaino's \num{0.688}.
+
+A result that deserves emphasis concerns the TED pipeline, which combines
+Merizo, Chainsaw and UniDoc~\citep{lau2024encyclopedia}. TED does not run UniDoc
+on the raw chain but on the structure after Merizo has removed the residues it
+considers non-domain. Running UniDoc both ways, we find this preprocessing costs
+\num{0.022} intersection over union (\num{0.780} to \num{0.758}) and \num{379}
+answered chains. The cost is concentrated almost entirely in single-domain
+chains, where UniDoc falls from \num{0.818} to \num{0.789}; on multidomain
+chains (\num{0.673} to \num{0.670}) and on discontinuous chains (\num{0.605} to
+\num{0.606}) the step is neutral. Merizo trimming therefore removes residues
+belonging to a single compact domain more often than it cleans up a genuinely
+non-domain region. Which of the three components is strongest also depends on
+the category: Chainsaw leads in aggregate, UniDoc is the strongest of the three
+on single-domain chains (\num{0.818}), and Merizo, weakest in aggregate, is
+second of the three on multidomain chains.
 
 \subsection{Performance by chain category and by sequence identity}
+\label{sec:groups}
 
 Aggregate accuracy on this benchmark is dominated by the \num{10873}
 single-domain chains, where predicting one domain is correct by construction. We
 therefore report the categories in which the task is non-trivial
 (Table~\ref{tab:groups}), and we do not claim an advantage where none exists.
-On multi-domain chains Merizo attains \num{0.702} against Domaino's \num{0.694},
-and on chains containing a discontinuous domain Chainsaw attains \num{0.665}
-against Domaino's \num{0.607}. Both categories are ones in which the experimental
-coordinates carry information that a sequence model must infer, and both are
-the natural targets for further work.
+On multi-domain chains Chainsaw attains \num{0.737} and Merizo \num{0.702}
+against Domaino's \num{0.694}, and on chains containing a discontinuous domain
+Chainsaw attains \num{0.695} against Domaino's \num{0.607}. The same ordering
+holds on the matched subset of Section~\ref{sec:segmentation}
+(\num{0.739} against \num{0.690}, and \num{0.702} against \num{0.628}), so it is
+not an artefact of which chains each method answered. Both categories are ones
+in which the experimental coordinates carry information that a sequence model
+must infer, and both are the natural targets for further work. We claim the best
+parse obtainable without a structure, not the best parse; on these two
+categories a method given experimental coordinates is measurably better.
 
-In the stratum that measures generalisation---benchmark chains with less than
-30\% identity to our training data---Domaino attains \num{0.773}, against
-\num{0.731} for Chainsaw, \num{0.725} for UniDoc and \num{0.659} for
-AFragmenter, with the one-domain baseline at \num{0.670}. A model trained
+The identity strata are defined by the maximum identity between a benchmark
+chain and \emph{our} training data, so they diagnose whether this model has
+memorised near-duplicates; they are not a like-for-like generalisation
+comparison, since that axis has no bearing on what a method trained on other
+data has seen. Read as a diagnostic, the result is reassuring: Domaino falls
+only from \num{0.822} on chains at or above 90\% identity to \num{0.773} below
+30\%, and the time-split models from \num{0.818} to \num{0.785}. A model trained
 without a homology filter therefore does not owe its accuracy to memorisation of
-near-duplicates: its margin is largest precisely where no near-duplicate exists.
+near-duplicates.
+
+Read as a ranking, however, the stratum does not favour us, and we report it as
+measured. Below 30\% identity Chainsaw attains \num{0.803} against Domaino's
+\num{0.773} and \num{0.785} for the time-split models, with UniDoc at
+\num{0.725}, DeepDom at \num{0.686}, DCTdomain at \num{0.665}, AFragmenter at
+\num{0.659}, Merizo at \num{0.657} and the one-domain baseline at \num{0.670}.
+Chainsaw's score is essentially flat across the strata (\num{0.801} at or above
+90\% identity against \num{0.803} below 30\%), which is what one expects of a
+method reading experimental coordinates whose own training data is unrelated to
+this axis. Domaino's advantage in aggregate therefore rests on the chains where
+sequence is sufficient, not on the hardest ones.
 
 \begin{table}[t]
 \centering
 \caption{Mean intersection over union by chain category and by maximum sequence
-identity between the benchmark chain and the method's own training data.}
+identity between the benchmark chain and \emph{Domaino's} training data. The
+identity strata are defined against this model's training set throughout, so
+they measure whether it has memorised near-duplicates; for the other methods the
+columns are reference levels on the same chains, not a statement about their own
+novelty. Rows carrying a standard deviation are the mean over two independently
+seeded models.}
 \label{tab:groups}
 \begin{tabular}{lcccc}
 \toprule
 Method & Multi-domain & Discontinuous & $<$30\% identity & $\geq$90\% identity \\
 & ($n=\num{3676}$) & ($n=\num{861}$) & ($n=\num{1453}$) & ($n=\num{7978}$) \\
 \midrule
-\textbf{Domaino} (this work) & 0.694 & 0.607 & \textbf{0.773} & \textbf{0.822} \\
+\multicolumn{5}{l}{\emph{Sequence input}} \\
+\textbf{Domaino} (this work) & 0.694 & 0.607 & 0.773 & \textbf{0.822} \\
+Domaino, time-split & 0.657 $\pm$ 0.028 & 0.562 $\pm$ 0.035 & 0.785 $\pm$ 0.006 & 0.818 $\pm$ 0.006 \\
 Domaino, dataset~v6 & \vsixEcodMulti{} & \vsixEcodDisc{} & \vsixEcodLow{} & --- \\
-UniDoc & 0.673 & 0.605 & 0.725 & --- \\
-AFragmenter & 0.588 & 0.534 & 0.659 & --- \\
-Chainsaw & 0.681 & \textbf{0.665} & 0.731 & 0.710 \\
-Merizo & \textbf{0.702} & 0.622 & 0.657 & --- \\
+DeepDom & 0.478 & 0.378 & 0.686 & 0.761 \\
+DCTdomain & 0.677 & 0.553 & 0.665 & 0.733 \\
+\midrule
+\multicolumn{5}{l}{\emph{Structure input}} \\
+Chainsaw & \textbf{0.737} & \textbf{0.695} & \textbf{0.803} & 0.801 \\
+Merizo & 0.702 & 0.622 & 0.657 & 0.717 \\
+UniDoc & 0.673 & 0.605 & 0.725 & 0.791 \\
+UniDoc (Merizo-trimmed) & 0.670 & 0.606 & 0.701 & 0.768 \\
+Chainsaw (default flags) & 0.681 & 0.665 & 0.731 & 0.710 \\
+AFragmenter & 0.588 & 0.534 & 0.659 & 0.739 \\
+\midrule
 One domain per chain & 0.230 & 0.248 & 0.670 & 0.707 \\
 \bottomrule
 \end{tabular}
@@ -624,8 +721,8 @@ assigns each domain a CATH classification from sequence alone, optionally readin
 a predicted structure through pathways that leave the sequence-only behaviour
 unchanged when no structure is available. On a benchmark constructed to avoid
 the circularity that affects CATH-based temporal hold-outs, it is more accurate
-than four current parsers overall and in the stratum where generalisation is
-actually measured, while requiring no experimental structure. The categories in
+than six published parsers in aggregate while requiring no experimental
+structure, and it shows no sign of relying on memorised near-duplicates. The categories in
 which structure-based methods remain ahead---multi-domain and discontinuous
 chains---are identified, measured and left open.
 

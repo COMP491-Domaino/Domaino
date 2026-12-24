@@ -11,7 +11,7 @@ set -uo pipefail
 ROOT=/scratch/erkmenerken22/Domaino/Domaino
 cd "$ROOT"
 OUT=data/processed/ecod_v296/results
-EXTRA=/scratch/tmp/erkmenerken22/claude-1161763/s/064898127533/scratchpad/dct_extra
+EXTRA=/scratch/erkmenerken22/tools-extra/dct_extra
 export TORCH_HOME=/scratch/erkmenerken22/torch_cache
 mkdir -p "$OUT"
 
