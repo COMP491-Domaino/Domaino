@@ -73,6 +73,7 @@ def predict_all(
     device_name: Optional[str] = None,
     embeddings_root: Optional[str] = None,
     split: str = "benchmark_chainsaw",
+    read_structure: bool = True,
 ) -> Tuple[Dict[str, List[List[Tuple[int, int]]]], Dict[str, Any]]:
     """Run one checkpoint over every chain, returning its predicted domains."""
     import torch
@@ -91,7 +92,7 @@ def predict_all(
     )
 
     if architecture == "pairwise":
-        config = seg.SegmentationConfig(**state["seg_config"])
+        config = seg.config_from_state(state)
         network = seg.build_network(config)
     else:
         config = qs.QuerySegmentationConfig(**state["seg_config"])
@@ -114,8 +115,18 @@ def predict_all(
         for chain_id, entry in sorted(truth.items())
         if chain_id in store
     ]
-    uses_structure = architecture == "pairwise" and network.uses_structure
+    # `read_structure=False` runs a structure-reading checkpoint on sequence
+    # alone: the network then builds `missing_structure`, the all-missing input
+    # that training already showed it (see `drop_structures`). That makes the
+    # ablation controlled -- the same weights over the same chains, differing
+    # only in whether the AlphaFold channels carry anything -- which the
+    # with_alphafold/without_alphafold subsets are not, since those compare
+    # different chains.
+    uses_structure = (
+        architecture == "pairwise" and network.uses_structure and read_structure
+    )
     info["structure"] = uses_structure
+    info["structure_withheld"] = bool(network.uses_structure and not read_structure)
     structure_stores = None
     if uses_structure:
         from .data import open_structure_stores
@@ -225,6 +236,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         default="data/raw/benchmarks/chainsaw/chainsaw_model_v3_on_cath1363_test.csv",
     )
     parser.add_argument("--embedding-split", default="benchmark_chainsaw")
+    parser.add_argument(
+        "--no-structure", action="store_true",
+        help="withhold the AlphaFold input from a checkpoint that reads it, so "
+        "the same weights are scored on sequence alone",
+    )
     parser.add_argument("--out", default="reports/benchmarks")
     parser.add_argument("--device", default=None)
     args = parser.parse_args(argv)
@@ -312,6 +328,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         predictions, info = predict_all(
             path, embedded, store, max_tokens, args.device,
             embeddings_root=str(file_config["embeddings_root"]), split=args.embedding_split,
+            read_structure=not args.no_structure,
         )
         info["dataset_version"] = entry.get("dataset_version", "unknown")
         rows = [

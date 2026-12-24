@@ -44,8 +44,20 @@ def log(message: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {message}", flush=True)
 
 
-def run_checkpoint(path: str, examples, store, file_config, split: str, device, max_tokens: int):
-    """Predicted domains per chain, classification scores, and the model's facts."""
+def run_checkpoint(path: str, examples, store, file_config, split: str, device, max_tokens: int,
+                   read_structure: bool = True):
+    """Predicted domains per chain, classification scores, and the model's facts.
+
+    `read_structure=False` withholds the AlphaFold input from a checkpoint that
+    reads it. The network is still BUILT from the checkpoint's own config, so
+    its weights load unchanged; only the data is withheld, and the network then
+    substitutes `missing_structure` -- the all-missing input that training
+    already showed it through `drop_structures`. That is what makes this a
+    controlled ablation: identical weights over identical chains, differing only
+    in whether the structure channels carry anything. The
+    with_alphafold/without_alphafold subsets are not that, since they compare
+    different chains against each other.
+    """
     import torch
 
     from .trainer import CompleteModel, TrainConfig, run_segmentation, structure_for
@@ -63,7 +75,10 @@ def run_checkpoint(path: str, examples, store, file_config, split: str, device, 
     root = str(file_config["embeddings_root"])
     batcher = EmbeddingBatcher(
         store, device=device,
-        structure_stores=open_structure_stores(root, split) if config.structure_inputs else None,
+        structure_stores=(
+            open_structure_stores(root, split)
+            if config.structure_inputs and read_structure else None
+        ),
     )
     decoder = dec.DomainDecoder(config.decoder_config())
     predicted: Dict[str, List[Any]] = {}
@@ -73,7 +88,7 @@ def run_checkpoint(path: str, examples, store, file_config, split: str, device, 
         for batch in iter_epoch(examples, max_tokens, seed=0, shuffle=False,
                                 max_pixels=config.pixel_budget()):
             features, mask, _ = batcher.build(batch)
-            structure = structure_for(batcher, batch, config)
+            structure = structure_for(batcher, batch, config) if read_structure else None
             out = run_segmentation(model, features, mask, structure)
             residue = torch.softmax(out["residue_logits"].float(), dim=-1).cpu().numpy()
             for row, example in enumerate(batch):
@@ -216,6 +231,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--subset", action="append", default=[])
     parser.add_argument("--max-tokens", type=int, default=24000)
     parser.add_argument("--limit", type=int, default=None, help="first N chains only (smoke tests)")
+    parser.add_argument(
+        "--no-structure", action="store_true",
+        help="withhold the AlphaFold input from a checkpoint that reads it, so "
+        "the same weights are scored on sequence alone (controlled ablation)",
+    )
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
 
@@ -246,7 +266,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for path in args.checkpoint:
         log(f"running {path}")
         predicted, predicted_codes, classification, facts = run_checkpoint(
-            path, examples, store, file_config, args.split, device, args.max_tokens)
+            path, examples, store, file_config, args.split, device, args.max_tokens,
+            read_structure=not args.no_structure)
         rows = [BenchmarkRow(e.chain_id, e.length, e.domains, predicted[e.chain_id]) for e in examples]
         named = dict(subsets)
         if structure_chains:

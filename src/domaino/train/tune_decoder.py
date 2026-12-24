@@ -72,7 +72,7 @@ def load_network(checkpoint_path: str, device):
     state = payload["state"]
     if state["architecture"] != "pairwise":
         raise ValueError("decoder tuning applies to the pairwise architecture only")
-    network = seg.build_network(seg.SegmentationConfig(**state["seg_config"]))
+    network = seg.build_network(seg.config_from_state(state))
     network.load_state_dict(state["segmentation"])
     return network.eval().to(device), payload
 
