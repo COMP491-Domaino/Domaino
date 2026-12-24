@@ -336,6 +336,15 @@ def make_handler(service: Service, static_root: Optional[str] = None):
 
     class Handler(BaseHTTPRequestHandler):
         server_version = f"domaino/{API_VERSION}"
+        # BaseHTTPRequestHandler speaks HTTP/1.0 unless told otherwise, which
+        # closes the connection after every response and sends no keep-alive.
+        # Served directly that is merely slow; behind a reverse proxy -- which
+        # is how this runs on Hugging Face Spaces -- the proxy can drop the
+        # follow-up requests for the page's own stylesheet and scripts, so the
+        # browser renders an empty page and the server logs only the one GET.
+        # Every response below carries a Content-Length, which is what makes
+        # persistent connections safe to turn on.
+        protocol_version = "HTTP/1.1"
 
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             service.log(f"{self.address_string()} {format % args}")
@@ -408,7 +417,10 @@ def make_handler(service: Service, static_root: Optional[str] = None):
             self._cors()
             if data:
                 self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(data)))
+            # Always, including the empty bodies: on a persistent connection a
+            # response with no Content-Length leaves the client waiting for a
+            # body that never arrives.
+            self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             if data and self.command != "HEAD":
                 self.wfile.write(data)

@@ -405,7 +405,7 @@ class ModelPredictor:
             device or ("cuda" if torch.cuda.is_available() else "cpu")
         )
         if self.architecture == "pairwise":
-            seg_config = seg.SegmentationConfig(**state["seg_config"])
+            seg_config = seg.config_from_state(state)
             self.segmentation = seg.build_network(seg_config)
         else:
             seg_config = qs.QuerySegmentationConfig(**state["seg_config"])

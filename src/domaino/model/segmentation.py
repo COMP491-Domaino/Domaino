@@ -42,7 +42,7 @@ sequence-only run -- is read as all-missing structure.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .decode import BOUNDARY, DOMAIN, LINKER, RESIDUE_CLASSES
 from .structure import RESIDUE_CHANNELS, missing_structure, pair_channels, structure_inputs
@@ -123,6 +123,71 @@ class SegmentationConfig:
             raise ValueError("structure_channels needs structure_inputs")
         self.dilations = tuple(self.dilations)
         self.structure_dilations = tuple(self.structure_dilations)
+
+
+# Fields renamed when the 2-D branch stopped being called the "contact" branch.
+# Checkpoints trained before the rename -- the released T4.6 among them -- still
+# carry the old names, and their values are the new fields' values unchanged.
+LEGACY_NAMES = {
+    "contact_projection": "structure_projection",
+    "contact_dilations": "structure_dilations",
+    "contact_checkpoint": "structure_checkpoint",
+}
+
+# Settings this network no longer has. The value listed is the one at which the
+# setting did nothing; `None` means the setting never shaped this network at all
+# (the esm_* block configured the encoder, which is built from EncoderConfig).
+# A checkpoint that set one of these to anything else was trained with a network
+# this code cannot build, and quietly dropping it would load different weights
+# into a different model -- so that raises instead.
+RETIRED_FIELDS = {
+    "contact_insulation": False,
+    "contact_channels": 0,
+    "attention_pair_bias": False,
+    "count_classes": 0,
+    "esm_layers": None,
+    "esm_finetune_top": None,
+    "esm_num_layers": None,
+    "esm_heads": None,
+    "esm_checkpoint": None,
+}
+
+
+def config_from_state(state: Mapping[str, Any]) -> "SegmentationConfig":
+    """The `SegmentationConfig` a saved `state["seg_config"]` describes.
+
+    Constructing the dataclass directly from a checkpoint only works while the
+    field names have not moved, which is why this exists: every loader went
+    through `SegmentationConfig(**state["seg_config"])` and so stopped being
+    able to read the released checkpoint the moment the contact/structure rename
+    landed. Fields missing from an older checkpoint take the dataclass default,
+    which for this rename is the same value the old field held.
+
+    Nothing here weakens the check that matters: the weights are still loaded
+    with a strict `load_state_dict`, so a config that builds the wrong shape
+    fails loudly a moment later.
+    """
+    raw = dict(state["seg_config"])
+
+    for old, new in LEGACY_NAMES.items():
+        if old in raw:
+            value = raw.pop(old)
+            raw.setdefault(new, value)
+
+    for name, inert in RETIRED_FIELDS.items():
+        if name not in raw:
+            continue
+        value = raw.pop(name)
+        if inert is not None and value != inert:
+            raise ValueError(
+                f"checkpoint sets {name}={value!r}, a setting this version of "
+                f"the network no longer has; it was inert only at {inert!r}"
+            )
+
+    unknown = sorted(set(raw) - set(SegmentationConfig.__dataclass_fields__))
+    if unknown:
+        raise ValueError(f"checkpoint has unknown segmentation settings: {unknown}")
+    return SegmentationConfig(**raw)
 
 
 def bucket_distance(separation: int) -> int:
